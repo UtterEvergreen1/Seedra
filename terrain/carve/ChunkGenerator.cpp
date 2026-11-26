@@ -170,23 +170,139 @@ void ChunkGeneratorOverWorld::setBlocksInChunk(c_int chunkX, c_int chunkZ, Chunk
             }
         }
     }
+
 }
 
 
 void ChunkGeneratorOverWorld::replaceBiomeBlocks(c_int chunkX, c_int chunkZ, ChunkPrimer* primer) {
+    // ---------------------------------------------------------------------------------------------
+    // beta 1.6.6 ChunkProviderGenerate.replaceBlocksForBiome, ported statement for statement.
+    // The three noise fields are sampled at DIFFERENT offsets than one might expect (gravel at
+    // y = 109.0134, stone at 1/16 instead of 1/32), and the whole column loop draws from the chunk
+    // RNG four times per column in a fixed order, so the structure below matters for parity.
+    // ---------------------------------------------------------------------------------------------
     c_int blockX = chunkX * 16;
     c_int blockZ = chunkZ * 16;
-    chunkNoise.surfaceNoise.getRegion<16, 16, 0.0625, 0.0625, 0.5, 1.0>(g->getConsole(), depthBuffer, blockX, blockZ);
-    for (int i = 0; i < 16; ++i) {
-        for (int j = 0; j < 16; ++j) {
-            Biome* biome = Biome::getBiomeForId(biomesForGeneration[j + i * 16]);
-            biome->genTerrainBlocks(g->getWorldSeed(), rng, primer, blockX + i, blockZ + j,
-                                    depthBuffer[static_cast<u64>(static_cast<u32>(j + i * 16))],
-                                    biome->m_topBlock, biome->m_fillerBlock);
+    constexpr double var6 = 1.0 / 32.0;
+
+    // beta: sandNoise AND gravelNoise both come from field_909_n; stoneNoise from field_908_o.
+    chunkNoise.sandNoise.getRegionD<double, 16, 16, 1, var6, var6, 1.0>(
+            g, sandNoiseBuffer, blockX, blockZ, 0.0);
+    chunkNoise.sandNoise.getRegionD<double, 16, 1, 16, var6, 1.0, var6>(
+            g, gravelNoiseBuffer, blockX, 109.0134, blockZ);
+    chunkNoise.stoneNoise.getRegionD<double, 16, 16, 1, var6 * 2.0, var6 * 2.0, var6 * 2.0>(
+            g, stoneNoiseBuffer, blockX, blockZ, 0.0);
+
+    constexpr int seaLevel = 64;
+
+    static const bool dbgEnabled = getenv("BATCH_DEBUG") != nullptr;
+    static int dbgChunks = 0;
+    static double dbgSumStone = 0, dbgSumSand = 0;
+    static long dbgCount = 0;
+    const bool dbg = dbgEnabled && dbgChunks < 3;
+    int dbgStone = 0, dbgNeg = 0;
+    double dbgMinStone = 1e9, dbgMaxStone = -1e9, dbgMinSand = 1e9, dbgMaxSand = -1e9;
+
+    for (int var8 = 0; var8 < 16; ++var8) {          // beta outer loop = z
+        for (int var9 = 0; var9 < 16; ++var9) {      // beta inner loop = x
+            const int idx = var8 + var9 * 16;
+            const Biome *biome = Biome::getBiomeForId(biomesForGeneration[idx]);
+
+            const bool sand = sandNoiseBuffer[idx] + rng.nextDouble() * 0.2 > 0.0;
+            const bool gravel = gravelNoiseBuffer[idx] + rng.nextDouble() * 0.2 > 3.0;
+            c_int stoneDepth = static_cast<int>(stoneNoiseBuffer[idx] / 3.0 + 3.0 + rng.nextDouble() * 0.25);
+            if (dbg) {
+                dbgMinStone = std::min(dbgMinStone, stoneNoiseBuffer[idx]);
+                dbgMaxStone = std::max(dbgMaxStone, stoneNoiseBuffer[idx]);
+                dbgMinSand = std::min(dbgMinSand, sandNoiseBuffer[idx]);
+                dbgMaxSand = std::max(dbgMaxSand, sandNoiseBuffer[idx]);
+                if (stoneDepth <= 0) ++dbgNeg;
+                ++dbgStone;
+            }
+
+            int filler = -1;
+            u16 topBlock = static_cast<u16>(biome->m_topBlock.getID());
+            u16 fillerBlock = static_cast<u16>(biome->m_fillerBlock.getID());
+
+            for (int y = 127; y >= 0; --y) {
+                if (y <= 0 + rng.nextInt(5)) {
+                    primer->setBlockId(var9, y, var8, lce::blocks::BEDROCK_ID);
+                    continue;
+                }
+
+                const u16 existing = primer->getBlockId(var9, y, var8);
+                if (existing == lce::blocks::AIR_ID) {
+                    filler = -1;
+                } else if (existing == lce::blocks::STONE_ID) {
+                    if (filler == -1) {
+                        if (stoneDepth <= 0) {
+                            topBlock = lce::blocks::AIR_ID;
+                            fillerBlock = lce::blocks::STONE_ID;
+                        } else if (y >= seaLevel - 4 && y <= seaLevel + 1) {
+                            topBlock = static_cast<u16>(biome->m_topBlock.getID());
+                            fillerBlock = static_cast<u16>(biome->m_fillerBlock.getID());
+                            if (gravel) { topBlock = lce::blocks::AIR_ID; fillerBlock = lce::blocks::GRAVEL_ID; }
+                            if (sand)   { topBlock = lce::blocks::SAND_ID; fillerBlock = lce::blocks::SAND_ID; }
+                        }
+
+                        if (y < seaLevel && topBlock == lce::blocks::AIR_ID) {
+                            topBlock = lce::blocks::STILL_WATER_ID;
+                        }
+
+                        filler = stoneDepth;
+                        primer->setBlockId(var9, y, var8, (y >= seaLevel - 1) ? topBlock : fillerBlock);
+                    } else if (filler > 0) {
+                        --filler;
+                        primer->setBlockId(var9, y, var8, fillerBlock);
+                        if (filler == 0 && fillerBlock == lce::blocks::SAND_ID) {
+                            filler = rng.nextInt(4);
+                            fillerBlock = lce::blocks::SANDSTONE_ID;
+                        }
+                    }
+                }
+            }
         }
     }
-}
+    if (dbgEnabled) {
+        double ms = 0, mn = 0;
+        for (double v : stoneNoiseBuffer) ms += v;
+        for (double v : sandNoiseBuffer) mn += v;
+        dbgSumStone += ms / 256.0;
+        dbgSumSand += mn / 256.0;
+        if (dbgEnabled && ++dbgCount % 100 == 0) {
+            fprintf(stderr, "  [noise-mean] chunks=%ld stone=%.3f sand=%.3f\n",
+                    dbgCount, dbgSumStone / dbgCount, dbgSumSand / dbgCount);
+        }
+    }
+    if (dbg) {
+        int nGrass = 0, nDirt = 0, nStone = 0, nSand = 0, nAir = 0, nOther = 0;
+        for (int lx = 0; lx < 16; ++lx) {
+            for (int lz = 0; lz < 16; ++lz) {
+                int top = 0;
+                for (int y = 127; y >= 0; --y) {
+                    const u16 b = primer->getBlockId(lx, y, lz);
+                    if (b != 0) { top = (int) b; break; }
+                }
+                switch (top) {
+                    case 2: ++nGrass; break;
+                    case 3: ++nDirt; break;
+                    case 1: ++nStone; break;
+                    case 12: ++nSand; break;
+                    case 0: ++nAir; break;
+                    default: ++nOther; break;
+                }
+            }
+        }
+        fprintf(stderr, "  [top] grass=%d dirt=%d stone=%d sand=%d air=%d other=%d\n",
+                nGrass, nDirt, nStone, nSand, nAir, nOther);
+        const Biome *b0 = Biome::getBiomeForId(biomesForGeneration[0]);
+        fprintf(stderr, "  [surface] chunk(%d,%d) stoneNoise[%.2f..%.2f] sandNoise[%.2f..%.2f] stoneDepth<=0 in %d/%d cols  biome0 id=%d top=%d filler=%d\n",
+                chunkX, chunkZ, dbgMinStone, dbgMaxStone, dbgMinSand, dbgMaxSand, dbgNeg, dbgStone,
+                (int) biomesForGeneration[0], (int) b0->m_topBlock.getID(), (int) b0->m_fillerBlock.getID());
+        ++dbgChunks;
+    }
 
+}
 
 void ChunkGeneratorOverWorld::provideChunk(ChunkPrimer *chunkPrimer, c_int x,c_int z) {
     rng.setSeed(static_cast<u64>(static_cast<i64>(x) * 341873128712LL + static_cast<i64>(z) * 132897987541LL));

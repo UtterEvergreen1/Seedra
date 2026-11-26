@@ -647,6 +647,41 @@ void NoiseGeneratorOctaves::genNoiseOctaves(const Generator *g, std::vector<doub
  */
 template<int Octaves>
 template<typename Container, int XSize, int YSize, int ZSize, double XScale, double YScale, double ZScale>
+void NoiseGeneratorOctaves<Octaves>::getRegionD(
+    const Generator *g, std::array<Container, XSize * YSize * ZSize> &noiseArray,
+    c_double xOffset, c_double yOffset, c_double zOffset) const {
+
+    std::memset(noiseArray.data(), 0, sizeof(noiseArray));
+
+    double amplitude = 1.0;
+
+    for (int octave = 0; octave < Octaves; ++octave) {
+        const double sx = xOffset * amplitude * XScale;
+        const double sy = yOffset * amplitude * YScale;
+        const double sz = zOffset * amplitude * ZScale;
+
+        i64 flooredX = lfloor(sx);
+        i64 flooredZ = lfloor(sz);
+
+        double xFrac = sx - static_cast<double>(flooredX);
+        double zFrac = sz - static_cast<double>(flooredZ);
+
+        flooredX %= 16777216LL;
+        flooredZ %= 16777216LL;
+
+        xFrac += static_cast<double>(flooredX);
+        zFrac += static_cast<double>(flooredZ);
+
+        generatorCollection[octave].template add<XSize, YSize, ZSize>(
+            g, noiseArray, xFrac, sy, zFrac,
+            XScale * amplitude, YScale * amplitude, ZScale * amplitude, amplitude);
+
+        amplitude *= 0.5;
+    }
+}
+
+template<int Octaves>
+template<typename Container, int XSize, int YSize, int ZSize, double XScale, double YScale, double ZScale>
 void NoiseGeneratorOctaves<Octaves>::getRegion(
     const Generator *g, std::array<Container, XSize * YSize * ZSize> &noiseArray,
     c_int xOffset, c_int yOffset, c_int zOffset) const {
@@ -685,13 +720,20 @@ void NoiseGeneratorOctaves<Octaves>::getRegion(
 }
 
 template class NoiseGeneratorPerlin<1>;
+template class NoiseGeneratorPerlin<2>;
 template class NoiseGeneratorPerlin<4>;
+
+// beta WorldChunkManager climate fields, sampled one block at a time (scale already / 1.5).
+template void NoiseGeneratorPerlin<4>::getRegion<1, 1, 0.025 / 1.5, 0.025 / 1.5, 0.5, 0.25>(lce::CONSOLE, std::array<double, 1> &, double, double) const;
+template void NoiseGeneratorPerlin<4>::getRegion<1, 1, 0.05 / 1.5, 0.05 / 1.5, 0.5, 1.0 / 3.0>(lce::CONSOLE, std::array<double, 1> &, double, double) const;
+template void NoiseGeneratorPerlin<2>::getRegion<1, 1, 0.25 / 1.5, 0.25 / 1.5, 0.5, 0.5882352941176471>(lce::CONSOLE, std::array<double, 1> &, double, double) const;
 
 template void NoiseGeneratorSimplex::add<16, 16>(std::array<double, 256>&, double, double, double, double, double) const;
 
 template void NoiseGeneratorImproved::add<5, 1, 5>(const Generator *, std::array<double, 25> &, double, double, double, double, double, double, double) const;
 template void NoiseGeneratorImproved::add<5, 17, 5>(const Generator *, std::array<double, 425> &, double, double, double, double, double, double, double) const;
 
+template class NoiseGeneratorOctaves<4>;
 template class NoiseGeneratorOctaves<8>;
 template class NoiseGeneratorOctaves<16>;
 
@@ -699,3 +741,10 @@ template void NoiseGeneratorOctaves<10>::getRegion<double, 5,  1, 5, 1.121,   1.
 template void NoiseGeneratorOctaves<16>::getRegion<double, 5,  1, 5, 200.0,   1.0,      200.0  >(const Generator *, std::array<double, 25> &, int, int, int) const;
 template void NoiseGeneratorOctaves<8>::getRegion<double, 5, 17, 5, 8.55515, 4.277575, 8.55515>(const Generator *, std::array<double, 425> &, int, int, int) const;
 template void NoiseGeneratorOctaves<16>::getRegion<double, 5, 17, 5, 684.412, 684.412,  684.412>(const Generator *, std::array<double, 425> &, int, int, int) const;
+
+// beta replaceBlocksForBiome: sand/gravel (f909_n) and stone (f908_o), all 4 octaves, 16x16.
+// beta mobSpawnerNoise.func_806_a (tree density): single 2D sample, octave-weighted.
+template void NoiseGeneratorOctaves<8>::getRegion<double, 1, 1, 1, 1.0, 1.0, 1.0>(const Generator *, std::array<double, 1> &, int, int, int) const;
+template void NoiseGeneratorOctaves<4>::getRegionD<double, 16, 16, 1, 1.0 / 32.0, 1.0 / 32.0, 1.0>(const Generator *, std::array<double, 256> &, double, double, double) const;
+template void NoiseGeneratorOctaves<4>::getRegionD<double, 16, 1, 16, 1.0 / 32.0, 1.0, 1.0 / 32.0>(const Generator *, std::array<double, 256> &, double, double, double) const;
+template void NoiseGeneratorOctaves<4>::getRegionD<double, 16, 16, 1, 1.0 / 16.0, 1.0 / 16.0, 1.0 / 16.0>(const Generator *, std::array<double, 256> &, double, double, double) const;

@@ -160,6 +160,22 @@ enum biome_t : biome_u {
     modified_wooded_badlands_plateau = mesa_plateau_stone_mutated, ///< Alias for modified wooded badlands plateau biome.
     mesa_plateau_mutated = mesa_plateau + 128, ///< Mutated mesa plateau biome.
     modified_badlands_plateau = mesa_plateau_mutated, ///< Alias for modified badlands plateau biome.
+    // ---------------------------------------------------------------------------------------
+    // beta 1.6.6's ten biomes.  They live in an otherwise unused id range so that the modern
+    // GenLayer stack and the beta temperature/humidity ladder can coexist.  Names are only used
+    // for logging; the surface pass and populate() branch on these ids directly.
+    // ---------------------------------------------------------------------------------------
+    beta_rainforest = 200,
+    beta_swampland = 201,
+    beta_seasonal_forest = 202,
+    beta_forest = 203,
+    beta_savanna = 204,
+    beta_shrubland = 205,
+    beta_taiga = 206,
+    beta_desert = 207,
+    beta_plains = 208,
+    beta_tundra = 209,
+
     // 1.14
     bamboo_jungle = 168, ///< Bamboo jungle biome.
     bamboo_jungle_hills = 169 ///< Bamboo jungle hills biome.

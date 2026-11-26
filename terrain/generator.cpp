@@ -1,5 +1,6 @@
 #include "generator.hpp"
 
+#include "biomes/beta_biomes.hpp"
 #include "biomes/biome.hpp"
 #include "common/StringHash.hpp"
 #include "common/range.hpp"
@@ -122,13 +123,15 @@ void Generator::reloadCache() {
 
 void Generator::setupNoiseStack() const {
     m_chunk_noise.rng.setSeed(static_cast<u64>(this->getWorldSeed()));
+    // beta order: f912_k, f911_l, f910_m, f909_n, f908_o, f922_a, f921_b, mobSpawnerNoise.
     m_chunk_noise.maxLimitPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
     m_chunk_noise.minLimitPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
     m_chunk_noise.mainPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
-    m_chunk_noise.surfaceNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
-    m_chunk_noise.surfaceNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
+    m_chunk_noise.sandNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+    m_chunk_noise.stoneNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
     m_chunk_noise.scaleNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
     m_chunk_noise.depthNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+    m_chunk_noise.mobSpawnerNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
 
     m_chunk_noise.rng.setSeed(static_cast<u64>(this->getWorldSeed() * 9871LL));
     m_chunk_noise.tempNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
@@ -230,7 +233,44 @@ biome_t *Generator::allocCache(const Range &range) const {
  * @param[in] range the range to generate the biomes in
  * @return zero upon success
  */
+biome_t Generator::getBetaBiomeIdAt(c_int x, c_int z) const {
+    const ChunkNoise &n = this->getChunkNoise();
+    std::array<double, 1> t{}, h{}, d{};
+
+    // Scales are beta's, divided by 1.5 inside NoiseGeneratorOctaves2.func_4111_a.  The last
+    // template argument (Lacunarity) is beta's "persistence" parameter: 0.25 / 1/3 / 0.5882.
+    n.tempNoise .template getRegion<1, 1, 0.025 / 1.5, 0.025 / 1.5, 0.5, 0.25>(this->getConsole(), t, x, z);
+    n.humidNoise.template getRegion<1, 1, 0.05  / 1.5, 0.05  / 1.5, 0.5, 1.0 / 3.0>(this->getConsole(), h, x, z);
+    n.detailNoise.template getRegion<1, 1, 0.25 / 1.5, 0.25 / 1.5, 0.5, 0.5882352941176471>(this->getConsole(), d, x, z);
+
+    // WorldChunkManager.loadBlockGeneratorData post-processing.
+    const double detail = d[0] * 1.1 + 0.5;
+    double temperature = (t[0] * 0.15 + 0.7) * 0.99 + detail * 0.01;
+    double humidity = (h[0] * 0.15 + 0.5) * 0.998 + detail * 0.002;
+
+    temperature = 1.0 - (1.0 - temperature) * (1.0 - temperature);
+    if (temperature < 0.0) temperature = 0.0;
+    if (humidity < 0.0) humidity = 0.0;
+    if (temperature > 1.0) temperature = 1.0;
+    if (humidity > 1.0) humidity = 1.0;
+
+    return beta_biomes::from_lookup(temperature, humidity);
+}
+
 i32 Generator::genBiomes(biome_t *cache, const Range &range) const {
+    // beta 1.6.6 has no GenLayer stack - every biome comes from the temperature/humidity ladder.
+    if constexpr (SEEDRA_BETA_BIOMES) {
+        const int bx = range.x * static_cast<int>(range.scale ? range.scale : 1);
+        const int bz = range.z * static_cast<int>(range.scale ? range.scale : 1);
+        for (int z = 0; z < range.sz; ++z) {
+            for (int x = 0; x < range.sx; ++x) {
+                cache[z * range.sx + x] = getBetaBiomeIdAt(bx + x * static_cast<int>(range.scale ? range.scale : 1),
+                                                           bz + z * static_cast<int>(range.scale ? range.scale : 1));
+            }
+        }
+        return 0;
+    }
+
     const Layer *layerForScale = getLayerForScale(range.scale);
     if (!layerForScale) return false;
     genArea(layerForScale, cache, range.x, range.z, range.sx, range.sz);

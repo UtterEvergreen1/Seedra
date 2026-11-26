@@ -1,5 +1,11 @@
 #pragma once
 
+// 1 = reproduce beta 1.6.6's biome selection (temperature/humidity ladder) instead of the 1.7
+// GenLayer stack.  This branch exists to match the trailer's generator, so it is on by default.
+#ifndef SEEDRA_BETA_BIOMES
+#define SEEDRA_BETA_BIOMES 1
+#endif
+
 #include "WorldConfig.hpp"
 #include "biomes/biome_t.hpp"
 #include "terrain/biomes/layers.hpp"
@@ -384,6 +390,14 @@ public:
      * @return The number of biomes generated.
      */
     i32 genBiomes(biome_t *cache, const Range &range) const;
+
+    /**
+     * beta 1.6.6 WorldChunkManager.getBiomeGenAt(x, z) - block coordinates.
+     * Uses the same three climate noises (temperature x9871, humidity x39811, detail x543321) that
+     * setupNoiseStack() already initialises, applies WorldChunkManager's post-processing and then
+     * the 1/63-quantised lookup table.
+     */
+    biome_t getBetaBiomeIdAt(int x, int z) const;
 
     /**
      * @brief Retrieves the biome at a specific scale and coordinates.
