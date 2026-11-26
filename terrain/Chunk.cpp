@@ -502,17 +502,27 @@ namespace Chunk {
         //   BATCH_PIT_X / _Z : block column to dig,  BATCH_PIT_EYE : eye y,  BATCH_PIT_FEET : feet y
         // ---------------------------------------------------------------------------------------
         if (const char *px = getenv("BATCH_PIT_X")) {
+            // The trailer's minecart sits in a cut the animators dug into the hillside, so the eye
+            // height (y=69.6) is normally inside solid rock at that x/z.  Carve a small open chamber
+            // so the camera is not embedded in a block: a 5x5 footprint from one block below the feet
+            // to one above the eye.  Only the part belonging to THIS chunk is touched, so the cut is
+            // still completed when the neighbouring chunks populate.
             const int pxv = std::atoi(px);
             const int pzv = std::atoi(getenv("BATCH_PIT_Z") ? getenv("BATCH_PIT_Z") : "0");
             const int eyeY = std::atoi(getenv("BATCH_PIT_EYE") ? getenv("BATCH_PIT_EYE") : "69");
             const int feetY = std::atoi(getenv("BATCH_PIT_FEET") ? getenv("BATCH_PIT_FEET") : "68");
-            const int lx = pxv & 15, lz = pzv & 15;
-            if (chunkPos.x == (pxv >> 4) && chunkPos.z == (pzv >> 4)) {
-                for (int y = eyeY; y >= feetY; --y) chunk->setBlockId(lx, y, lz, lce::blocks::AIR_ID);
-                chunk->setBlockId(lx + 1, eyeY, lz, lce::blocks::AIR_ID);
-                chunk->setBlockId(lx - 1, eyeY, lz, lce::blocks::AIR_ID);
-                chunk->setBlockId(lx, eyeY, lz + 1, lce::blocks::AIR_ID);
-                chunk->setBlockId(lx, eyeY, lz - 1, lce::blocks::AIR_ID);
+            constexpr int R = 2;
+
+            const int x0 = std::max(pxv - R, chunkPos.x * 16);
+            const int x1 = std::min(pxv + R, chunkPos.x * 16 + 15);
+            const int z0 = std::max(pzv - R, chunkPos.z * 16);
+            const int z1 = std::min(pzv + R, chunkPos.z * 16 + 15);
+            for (int y = feetY - 1; y <= eyeY + 1; ++y) {
+                for (int x = x0; x <= x1; ++x) {
+                    for (int z = z0; z <= z1; ++z) {
+                        chunk->setBlockId(x & 15, y, z & 15, lce::blocks::AIR_ID);
+                    }
+                }
             }
         }
 

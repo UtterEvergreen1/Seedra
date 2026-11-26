@@ -315,33 +315,42 @@ void ChunkGeneratorOverWorld::provideChunk(ChunkPrimer *chunkPrimer, c_int x,c_i
 
 
 void ChunkGeneratorOverWorld::generateHeightmap(c_int x, c_int y, c_int z) {
-    chunkNoise.tempNoise.          getRegion<5, 5, 0.025 / 1.5, 0.025 / 1.5, 0.5, 0.25>(g->getConsole(), tempRegion,     x * 4, z * 4);
-    chunkNoise.humidNoise.         getRegion<5, 5, 0.05 / 1.5, 0.05 / 1.5, 0.5, 1.0 / 3.0>(g->getConsole(), humidRegion,     x * 4, z * 4);
-    chunkNoise.detailNoise.        getRegion<5, 5, 0.25 / 1.5, 0.25 / 1.5, 0.5, 0.5882352941176471>(g->getConsole(), detailRegion,     x * 4, z * 4);
+    // ---------------------------------------------------------------------------------------------
+    // beta samples the climate on the chunk's 16x16 grid and then reads it at
+    //   ti = i * (16 / 5) + (16 / 5) / 2   ->  1, 4, 7, 10, 13
+    // inside func_4061_a.  Sampling the noise directly on a 4-block grid from offset 0 (as this
+    // function used to) is one block out AND uses a 4-block spacing, which moves the whole density
+    // field: for seed 123456 at (-113,257) the validated filter puts the top solid block at y=57
+    // while this generator had rock at y=69.
+    // ---------------------------------------------------------------------------------------------
+    std::array<double, 256> temp16{}, humid16{}, detail16{};
+    chunkNoise.tempNoise.  getRegion<16, 16, 0.025 / 1.5, 0.025 / 1.5, 0.5, 0.25>(g->getConsole(), temp16,  x * 4, z * 4);
+    chunkNoise.humidNoise. getRegion<16, 16, 0.05  / 1.5, 0.05  / 1.5, 0.5, 1.0 / 3.0>(g->getConsole(), humid16, x * 4, z * 4);
+    chunkNoise.detailNoise.getRegion<16, 16, 0.25  / 1.5, 0.25  / 1.5, 0.5, 0.5882352941176471>(g->getConsole(), detail16, x * 4, z * 4);
 
-    for(int i = 0; i < 25; ++i) {
-        double detail_blend = detailRegion[i] * 1.1 + 0.5;
+    constexpr int step = 16 / 5;              // 3
+    constexpr int half = step / 2;            // 1
+    for (int i = 0; i < 5; ++i) {
+        const int ti = i * step + half;
+        for (int k = 0; k < 5; ++k) {
+            const int tk = k * step + half;
+            // the 2D perlin writes z-major: value(x, z) lives at z * 16 + x
+            const int idx16 = tk * 16 + ti;
+            const int out = i * 5 + k;
 
-        // --- BLEND TEMPERATURE ---
-        double temp = (tempRegion[i] * 0.15 + 0.7) * 0.99 + (detail_blend * 0.01);
+            const double detail_blend = detail16[idx16] * 1.1 + 0.5;
 
-        // Square the inverse
-        temp = 1.0 - (1.0 - temp) * (1.0 - temp);
+            double temp = (temp16[idx16] * 0.15 + 0.7) * 0.99 + detail_blend * 0.01;
+            temp = 1.0 - (1.0 - temp) * (1.0 - temp);
+            if (temp < 0.0) temp = 0.0;
+            if (temp > 1.0) temp = 1.0;
+            tempRegion[out] = temp;
 
-        // Clamp 0.0 to 1.0
-        if(temp < 0.0) temp = 0.0;
-        if(temp > 1.0) temp = 1.0;
-
-        tempRegion[i] = temp;
-
-        // --- BLEND HUMIDITY ---
-        double humid = (humidRegion[i] * 0.15 + 0.5) * 0.998 + (detail_blend * 0.002);
-
-        // Clamp 0.0 to 1.
-        if(humid < 0.0) humid = 0.0;
-        if(humid > 1.0) humid = 1.0;
-
-        humidRegion[i] = humid;
+            double humid = (humid16[idx16] * 0.15 + 0.5) * 0.998 + detail_blend * 0.002;
+            if (humid < 0.0) humid = 0.0;
+            if (humid > 1.0) humid = 1.0;
+            humidRegion[out] = humid;
+        }
     }
 
     chunkNoise.scaleNoise.         getRegion<double, 5,  1, 5, 1.121,   1.0,      1.121  >(g, scaleRegion,     x, 10, z);
