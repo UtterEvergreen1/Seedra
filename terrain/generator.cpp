@@ -475,6 +475,8 @@ Pos2D Generator::locateBiome(const int x, const int z, const int radius,
     c_int width = (radius >> 1) + 1;
     c_int height = (radius >> 1) + 1;
 
+    if (getenv("BATCH_TRACE")) fprintf(stderr, "[trace]     locateBiome box [%d..%d]x[%d..%d] cached=%d\n",
+                                      x1, x2, z1, z2, (int) this->m_biomeCaches[1].isGenerated());
     if (this->m_biomeCaches[1].isGenerated()) {
         for (int zPos = z1; zPos <= z2; ++zPos) {
             for (int xPos = x1; xPos <= x2; ++xPos) {
@@ -488,6 +490,7 @@ Pos2D Generator::locateBiome(const int x, const int z, const int radius,
             }
         }
     } else {
+        if (getenv("BATCH_TRACE")) fprintf(stderr, "[trace]     getBiomeRange(%d,%d,%d,%d)\n", x1, z1, width, height);
         ids = getBiomeRange(4, x1, z1, width, height);
 
         for (int i = 0; i < width * height; i++) {
@@ -500,6 +503,7 @@ Pos2D Generator::locateBiome(const int x, const int z, const int radius,
         }
     }
 
+    if (getenv("BATCH_TRACE")) fprintf(stderr, "[trace]     locateBiome found=%d out=(%d,%d)\n", found, out.x, out.z);
     if (ids) free(ids);
     if (passes != nullptr) *passes = found;
 
@@ -710,8 +714,10 @@ MU bool Generator::areBiomesViable(const Pos2D pos, const int rad, const uint64_
  * @param mutatedValidBiomes u64 value of the valid mutated biomes
  * @return true if the biome id exists in the valid biomes
  */
-bool Generator::id_matches(const biome_t id, c_u64 validBiomes, c_u64 mutatedValidBiomes) {
-    if (id == biome_t::none) return false;
+bool Generator::id_matches(const biome_t idIn, c_u64 validBiomes, c_u64 mutatedValidBiomes) {
+    if (idIn == biome_t::none) return false;
+    // beta ids (200-209) don't fit a u64 mask - compare their modern equivalent instead.
+    const biome_t id = beta_biomes::canonical(idIn);
     const int _id = static_cast<int>(id);
     return _id < 128
         ? (validBiomes & (1ULL << _id)) != 0

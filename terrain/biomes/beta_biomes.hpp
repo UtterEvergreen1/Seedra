@@ -51,6 +51,30 @@ inline const def &get(biome_t id) {
 
 inline bool is_beta_biome(biome_t id) { return id >= beta_rainforest && id <= beta_tundra; }
 
+/**
+ * Maps a beta biome onto the modern id that most closely matches it.
+ *
+ * Needed because every bitmask in the generator (Generator::SPAWN_BIOMES, structure placement,
+ * stronghold/village biome checks...) is a u64 that can only address ids 0..63, while the beta
+ * biomes live at 200..209.  Without this the spawn search can never succeed and the game hangs
+ * inside locateBiome().
+ */
+inline biome_t canonical(biome_t id) {
+    switch (id) {
+        case beta_rainforest:      return biome_t::jungle;
+        case beta_swampland:       return biome_t::swampland;
+        case beta_seasonal_forest: return biome_t::forest;
+        case beta_forest:          return biome_t::forest;
+        case beta_savanna:         return biome_t::savanna;
+        case beta_shrubland:       return biome_t::plains;
+        case beta_taiga:           return biome_t::taiga;
+        case beta_desert:          return biome_t::desert;
+        case beta_plains:          return biome_t::plains;
+        case beta_tundra:          return biome_t::ice_plains;
+        default:                   return id;
+    }
+}
+
 /// BiomeGenBase.getBiome(float temperature, float humidity), verbatim.
 inline biome_t select(double temperature, double humidity) {
     const float t = static_cast<float>(temperature);

@@ -494,6 +494,28 @@ namespace Chunk {
                 }
             }
         }
+        // ---------------------------------------------------------------------------------------
+        // Optional: reproduce the trailer's hand-dug minecart pit.  The animators placed the cart in
+        // a 1x1 shaft cut into the hillside, so the trailer's eye height (y=69.6) is usually INSIDE
+        // the terrain at that x/z.  Carving it here (rather than editing chunk data afterwards) keeps
+        // every mesh consistent, because this runs before the chunk is meshed.
+        //   BATCH_PIT_X / _Z : block column to dig,  BATCH_PIT_EYE : eye y,  BATCH_PIT_FEET : feet y
+        // ---------------------------------------------------------------------------------------
+        if (const char *px = getenv("BATCH_PIT_X")) {
+            const int pxv = std::atoi(px);
+            const int pzv = std::atoi(getenv("BATCH_PIT_Z") ? getenv("BATCH_PIT_Z") : "0");
+            const int eyeY = std::atoi(getenv("BATCH_PIT_EYE") ? getenv("BATCH_PIT_EYE") : "69");
+            const int feetY = std::atoi(getenv("BATCH_PIT_FEET") ? getenv("BATCH_PIT_FEET") : "68");
+            const int lx = pxv & 15, lz = pzv & 15;
+            if (chunkPos.x == (pxv >> 4) && chunkPos.z == (pzv >> 4)) {
+                for (int y = eyeY; y >= feetY; --y) chunk->setBlockId(lx, y, lz, lce::blocks::AIR_ID);
+                chunk->setBlockId(lx + 1, eyeY, lz, lce::blocks::AIR_ID);
+                chunk->setBlockId(lx - 1, eyeY, lz, lce::blocks::AIR_ID);
+                chunk->setBlockId(lx, eyeY, lz + 1, lce::blocks::AIR_ID);
+                chunk->setBlockId(lx, eyeY, lz - 1, lce::blocks::AIR_ID);
+            }
+        }
+
         chunk->stage = Stage::STAGE_DONE;
         chunk->isModifying.store(false);
     }
