@@ -43,11 +43,11 @@ TEST_SUITE("Carver_1_95") {
     }
 
     TEST_CASE("underwater caves and ravines") {
-        const Changes expected = {{{STONE_ID, STILL_WATER_ID}, 538},
-                                  {{STONE_ID, STILL_LAVA_ID}, 191},
-                                  {{STONE_ID, OBSIDIAN_ID}, 19},
-                                  {{STONE_ID, MAGMA_BLOCK_ID}, 12}};
-        CHECK(carveChunk(6425179856112732765LL, lce::BIOMESCALE::SMALL, {-8, 17}) == expected);
+        const Changes expected = {{{STONE_ID, STILL_WATER_ID}, 445},
+                                  {{STONE_ID, STILL_LAVA_ID}, 9},
+                                  {{STONE_ID, OBSIDIAN_ID}, 25},
+                                  {{STONE_ID, MAGMA_BLOCK_ID}, 11}};
+        CHECK(carveChunk(-1131492978200911993LL, lce::BIOMESCALE::SMALL, {21, 13}) == expected);
     }
 
     TEST_CASE("ravine") {
