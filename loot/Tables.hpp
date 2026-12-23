@@ -21,3 +21,6 @@
 #include "loot/tables/underwater_ruin_big.hpp"
 #include "loot/tables/underwater_ruin_small.hpp"
 #include "loot/tables/woodland_mansion.hpp"
+
+// LCEVERSION::PILLAGE (PS4 1.95), namespace loot::pillage
+#include "loot/tables/pillage/all.hpp"
