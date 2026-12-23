@@ -15,9 +15,12 @@
 // ── items for asserting item IDs ───────────────────────────────────────────
 #include "lce/items/itemsInit.hpp"
 #include "loot/tables/stronghold_library.hpp"
+#include "loot/tables/pillage/all.hpp"      // PS4 1.95
 
+#include <array>
 #include <sstream>
 #include <string>
+#include <vector>
 
 using namespace loot;
 using namespace lce::items;
@@ -548,5 +551,254 @@ TEST_SUITE("Enchants") {
         CHECK(c.enchantCount() == 1u);
         std::vector<std::string> expectedEnchants = {"Protection III"};
         for (size_t i = 0; i < c.enchantCount(); ++i) { CHECK(c.getEnchantAt(i).toString() == expectedEnchants[i]); }
+    }
+}
+
+// ============================================================
+//  Chest loot of PS4 1.95 (LCEVERSION::PILLAGE)
+// ============================================================
+TEST_SUITE("Chest loot of PS4 1.95") {
+
+    struct ExpectedSlot { int slot, id, data, count; };
+
+    static void checkChest(const auto &table, const i64 lootSeed, const std::vector<ExpectedSlot> &expected) {
+        Container27 chest;
+        table.template getLootFromLootTableSeed<GenMode::MODERN>(chest, lootSeed);
+        std::array<ExpectedSlot, 27> want{};
+        for (const auto &e: expected) want[e.slot] = e;
+        CAPTURE(lootSeed);
+        for (int i = 0; i < 27; ++i) {
+            CAPTURE(i);
+            const auto item = chest.getSlotAt(i);
+            CHECK(static_cast<int>(item.getCount()) == want[i].count);
+            if (want[i].count == 0) continue;
+            CHECK(static_cast<int>(item.getID()) == want[i].id);
+            CHECK(static_cast<int>(item.getDataTag()) == want[i].data);
+        }
+    }
+
+    // the expected chests come from running the game's own chest filling code; chests where
+    // an enchanted item was rolled are left out
+    TEST_CASE("abandoned mineshaft") {
+        checkChest(loot::pillage::abandoned_mineshaft, 1200, {
+                {1, 157, 0, 1}, {3, 66, 0, 1}, {4, 66, 0, 1}, {5, 66, 0, 2}, {8, 66, 0, 2},
+                {15, 266, 0, 2}, {16, 265, 0, 1}, {19, 266, 0, 1}, {21, 257, 0, 1}, {22, 157, 0, 1},
+                {26, 265, 0, 2}});
+        checkChest(loot::pillage::abandoned_mineshaft, 1201, {
+                {1, 66, 0, 2}, {6, 66, 0, 1}, {8, 50, 0, 2}, {9, 27, 0, 1}, {10, 27, 0, 2},
+                {12, 297, 0, 1}, {13, 66, 0, 1}, {15, 362, 0, 1}, {16, 435, 0, 1}, {18, 435, 0, 1},
+                {19, 435, 0, 1}, {21, 362, 0, 2}, {22, 50, 0, 3}, {24, 421, 0, 1}, {25, 66, 0, 1}});
+    }
+
+    TEST_CASE("desert temple") {
+        checkChest(loot::pillage::desert_temple, 1300, {
+                {0, 352, 0, 4}, {1, 352, 0, 1}, {2, 418, 0, 1}, {3, 12, 0, 2}, {4, 352, 0, 1},
+                {6, 287, 0, 1}, {7, 352, 0, 1}, {9, 287, 0, 1}, {10, 352, 0, 3}, {11, 12, 0, 2},
+                {15, 287, 0, 1}, {16, 12, 0, 1}, {17, 287, 0, 1}, {18, 287, 0, 1}, {19, 352, 0, 1},
+                {20, 287, 0, 1}, {21, 388, 0, 1}, {23, 287, 0, 2}, {24, 287, 0, 1}, {26, 352, 0, 1}});
+        checkChest(loot::pillage::desert_temple, 1301, {
+                {1, 352, 0, 1}, {3, 287, 0, 2}, {4, 287, 0, 1}, {5, 287, 0, 1}, {7, 287, 0, 1},
+                {8, 367, 0, 1}, {10, 352, 0, 1}, {11, 12, 0, 1}, {14, 352, 0, 1}, {16, 417, 0, 1},
+                {20, 12, 0, 1}, {22, 367, 0, 1}, {24, 367, 0, 3}, {25, 329, 0, 1}});
+    }
+
+    TEST_CASE("jungle temple") {
+        checkChest(loot::pillage::jungle_temple, 1400, {
+                {0, 367, 0, 1}, {2, 265, 0, 2}, {3, 367, 0, 1}, {7, 265, 0, 1}, {11, 265, 0, 1},
+                {13, 367, 0, 3}, {15, 367, 0, 1}, {18, 265, 0, 1}, {21, 367, 0, 1}});
+        checkChest(loot::pillage::jungle_temple, 1401, {
+                {6, 319, 0, 1}, {12, 367, 0, 5}, {15, 319, 0, 1}, {18, 265, 0, 1}, {20, 367, 0, 1},
+                {22, 319, 0, 1}});
+    }
+
+    TEST_CASE("pillager outpost") {
+        checkChest(loot::pillage::pillager_outpost, 1700, {
+                {1, 392, 0, 1}, {2, 391, 0, 1}, {3, 262, 0, 3}, {4, 162, 1, 2}, {6, 162, 1, 1},
+                {7, 265, 0, 1}, {9, 391, 0, 3}, {10, 262, 0, 1}, {14, 262, 0, 1}, {15, 262, 0, 1},
+                {17, 262, 0, 1}, {18, 392, 0, 1}, {21, 391, 0, 1}, {26, 471, 0, 1}});
+        checkChest(loot::pillage::pillager_outpost, 1701, {
+                {1, 287, 0, 2}, {4, 296, 0, 1}, {6, 296, 0, 2}, {7, 296, 0, 1}, {11, 296, 0, 2},
+                {12, 471, 0, 1}, {13, 296, 0, 2}, {14, 131, 0, 1}, {15, 296, 0, 1}, {18, 287, 0, 2},
+                {20, 162, 1, 1}, {22, 162, 1, 1}, {25, 262, 0, 1}, {26, 262, 0, 3}});
+    }
+
+    TEST_CASE("shipwreck map") {
+        checkChest(loot::pillage::shipwreck_map, 1719, {
+                {3, 339, 0, 2}, {9, 339, 0, 1}, {11, 339, 0, 1}, {13, 339, 0, 1}, {15, 339, 0, 1},
+                {19, 339, 0, 3}, {23, 339, 0, 1}, {26, 339, 0, 1}});
+        checkChest(loot::pillage::shipwreck_map, 1741, {
+                {4, 339, 0, 3}, {8, 288, 0, 1}, {10, 339, 0, 1}, {11, 339, 0, 2}, {12, 288, 0, 1},
+                {13, 339, 0, 3}, {16, 339, 0, 1}, {18, 288, 0, 1}, {20, 339, 0, 6}, {23, 339, 0, 1},
+                {24, 288, 0, 1}});
+    }
+
+    TEST_CASE("shipwreck supply") {
+        checkChest(loot::pillage::shipwreck_supply, 1508, {
+                {1, 339, 0, 1}, {8, 392, 0, 2}, {9, 392, 0, 1}, {10, 339, 0, 3}, {12, 391, 0, 1},
+                {13, 391, 0, 3}, {14, 339, 0, 9}, {16, 391, 0, 1}, {18, 339, 0, 2}, {19, 391, 0, 1},
+                {22, 339, 0, 1}, {23, 296, 0, 19}, {24, 296, 0, 2}, {25, 392, 0, 1}});
+        checkChest(loot::pillage::shipwreck_supply, 1510, {
+                {1, 392, 0, 1}, {3, 339, 0, 2}, {4, 392, 0, 1}, {5, 391, 0, 1}, {6, 367, 0, 10},
+                {7, 339, 0, 5}, {8, 289, 0, 2}, {9, 392, 0, 1}, {10, 339, 0, 1}, {12, 289, 0, 1},
+                {13, 391, 0, 5}, {14, 367, 0, 1}, {15, 339, 0, 1}, {16, 391, 0, 1}, {17, 367, 0, 13},
+                {19, 367, 0, 3}, {20, 392, 0, 2}, {21, 391, 0, 1}, {23, 391, 0, 3}, {24, 367, 0, 5},
+                {25, 367, 0, 1}, {26, 339, 0, 1}});
+    }
+
+    TEST_CASE("stronghold library") {
+        checkChest(loot::pillage::stronghold_library, 1107, {
+                {3, 340, 0, 1}, {4, 339, 0, 2}, {9, 340, 0, 1}, {12, 340, 0, 1}, {13, 339, 0, 2},
+                {15, 340, 0, 1}, {23, 339, 0, 1}, {26, 340, 0, 1}});
+        checkChest(loot::pillage::stronghold_library, 1108, {
+                {0, 345, 0, 1}, {1, 340, 0, 1}, {2, 339, 0, 1}, {4, 340, 0, 1}, {7, 340, 0, 1},
+                {11, 339, 0, 1}, {15, 340, 0, 1}, {19, 340, 0, 2}, {20, 340, 0, 2}, {25, 340, 0, 1},
+                {26, 339, 0, 3}});
+    }
+
+    TEST_CASE("village armorer") {
+        checkChest(loot::pillage::village_armorer, 1800, {
+                {1, 388, 0, 1}, {2, 265, 0, 1}, {3, 297, 0, 1}, {8, 297, 0, 1}, {17, 297, 0, 2},
+                {26, 265, 0, 1}});
+        checkChest(loot::pillage::village_armorer, 1801, {
+                {4, 297, 0, 1}, {5, 265, 0, 1}, {11, 297, 0, 1}, {13, 297, 0, 3}, {14, 297, 0, 1},
+                {15, 265, 0, 1}, {18, 297, 0, 2}, {21, 297, 0, 2}, {22, 297, 0, 2}});
+    }
+
+    TEST_CASE("village butcher") {
+        checkChest(loot::pillage::village_butcher, 1900, {
+                {2, 319, 0, 1}, {4, 319, 0, 1}, {5, 319, 0, 1}, {7, 319, 0, 1}, {10, 296, 0, 1},
+                {15, 296, 0, 2}, {21, 319, 0, 1}, {23, 319, 0, 1}, {25, 423, 0, 1}, {26, 423, 0, 1}});
+        checkChest(loot::pillage::village_butcher, 1901, {
+                {8, 296, 0, 2}, {9, 319, 0, 2}, {11, 296, 0, 1}, {12, 363, 0, 1}, {16, 319, 0, 1},
+                {24, 319, 0, 1}, {26, 319, 0, 1}});
+    }
+
+    TEST_CASE("village cartographer") {
+        checkChest(loot::pillage::village_cartographer, 2000, {
+                {2, 339, 0, 3}, {3, 395, 0, 1}, {4, 6, 0, 1}, {8, 339, 0, 2}, {11, 395, 0, 1},
+                {12, 297, 0, 1}, {17, 297, 0, 1}, {20, 395, 0, 1}, {21, 297, 0, 2}, {23, 395, 0, 2},
+                {25, 6, 0, 1}, {26, 395, 0, 1}});
+        checkChest(loot::pillage::village_cartographer, 2001, {
+                {21, 395, 0, 1}, {26, 395, 0, 1}});
+    }
+
+    TEST_CASE("village desert house") {
+        checkChest(loot::pillage::village_desert_house, 2100, {
+                {0, 297, 0, 1}, {5, 296, 0, 4}, {16, 81, 0, 1}, {18, 297, 0, 1}, {20, 296, 0, 1},
+                {25, 296, 0, 2}});
+        checkChest(loot::pillage::village_desert_house, 2101, {
+                {0, 296, 0, 1}, {3, 296, 0, 3}, {5, 81, 0, 1}, {8, 296, 0, 1}, {9, 296, 0, 1},
+                {10, 81, 0, 1}, {11, 297, 0, 1}, {13, 81, 0, 1}, {14, 296, 0, 1}, {15, 296, 0, 1},
+                {19, 81, 0, 1}, {20, 81, 0, 1}, {21, 296, 0, 1}, {22, 32, 0, 1}, {25, 296, 0, 1}});
+    }
+
+    TEST_CASE("village fletcher") {
+        checkChest(loot::pillage::village_fletcher, 2200, {
+                {4, 318, 0, 1}, {5, 280, 0, 1}, {8, 280, 0, 1}, {21, 344, 0, 1}, {24, 288, 0, 1},
+                {26, 288, 0, 1}});
+        checkChest(loot::pillage::village_fletcher, 2201, {
+                {0, 280, 0, 1}, {3, 318, 0, 1}, {6, 280, 0, 1}, {8, 280, 0, 1}, {11, 318, 0, 2},
+                {12, 280, 0, 1}, {20, 280, 0, 1}, {22, 280, 0, 1}, {24, 288, 0, 1}});
+    }
+
+    TEST_CASE("village mason") {
+        checkChest(loot::pillage::village_mason, 2300, {
+                {0, 322, 0, 1}, {8, 297, 0, 2}, {10, 297, 0, 1}, {12, 1, 0, 1}, {19, 388, 0, 1},
+                {25, 297, 0, 1}});
+        checkChest(loot::pillage::village_mason, 2301, {
+                {12, 297, 0, 2}, {16, 388, 0, 1}, {18, 297, 0, 2}, {20, 390, 0, 1}, {22, 390, 0, 1},
+                {23, 388, 0, 1}});
+    }
+
+    TEST_CASE("village plains house") {
+        checkChest(loot::pillage::village_plains_house, 2400, {
+                {1, 388, 0, 1}, {3, 297, 0, 1}, {4, 297, 0, 2}, {8, 392, 0, 1}, {9, 388, 0, 2},
+                {12, 392, 0, 2}, {13, 37, 0, 1}, {20, 297, 0, 1}, {22, 288, 0, 1}, {23, 392, 0, 3}});
+        checkChest(loot::pillage::village_plains_house, 2401, {
+                {3, 260, 0, 1}, {9, 260, 0, 1}, {10, 392, 0, 1}, {13, 260, 0, 1}, {14, 37, 0, 1},
+                {15, 392, 0, 1}, {17, 260, 0, 1}});
+    }
+
+    TEST_CASE("village savanna house") {
+        checkChest(loot::pillage::village_savanna_house, 2500, {
+                {1, 295, 0, 2}, {3, 6, 4, 1}, {14, 295, 0, 3}, {17, 6, 4, 1}, {23, 297, 0, 1}});
+        checkChest(loot::pillage::village_savanna_house, 2501, {
+                {0, 297, 0, 1}, {1, 295, 0, 1}, {3, 295, 0, 1}, {6, 6, 4, 1}, {9, 6, 4, 1},
+                {11, 6, 4, 1}, {14, 6, 4, 1}, {18, 175, 2, 1}, {19, 295, 0, 1}, {22, 297, 0, 1},
+                {23, 297, 0, 1}, {24, 6, 4, 1}, {26, 297, 0, 1}});
+    }
+
+    TEST_CASE("village shepherd") {
+        checkChest(loot::pillage::village_shepherd, 2600, {
+                {0, 35, 0, 1}, {4, 35, 0, 1}, {11, 388, 0, 1}, {16, 35, 0, 2}, {17, 35, 0, 1},
+                {18, 35, 0, 1}});
+        checkChest(loot::pillage::village_shepherd, 2601, {
+                {8, 35, 15, 1}, {13, 35, 0, 1}, {14, 35, 8, 2}, {16, 35, 8, 1}});
+    }
+
+    TEST_CASE("village snowy house") {
+        checkChest(loot::pillage::village_snowy_house, 2700, {
+                {5, 78, 0, 1}, {6, 263, 0, 1}, {11, 297, 0, 1}, {13, 332, 0, 1}, {15, 297, 0, 2},
+                {16, 435, 0, 4}, {22, 273, 0, 1}, {24, 435, 0, 1}, {26, 332, 0, 1}});
+        checkChest(loot::pillage::village_snowy_house, 2701, {
+                {0, 332, 0, 3}, {2, 435, 0, 1}, {4, 392, 0, 1}, {5, 392, 0, 4}, {9, 435, 0, 4},
+                {14, 332, 0, 2}, {17, 263, 0, 1}, {22, 263, 0, 1}});
+    }
+
+    TEST_CASE("village taiga house") {
+        checkChest(loot::pillage::village_taiga_house, 2800, {
+                {0, 392, 0, 1}, {1, 297, 0, 1}, {2, 297, 0, 1}, {3, 400, 0, 1}, {4, 297, 0, 1},
+                {9, 17, 1, 1}, {12, 297, 0, 1}, {13, 31, 2, 1}, {15, 392, 0, 2}, {16, 17, 1, 2},
+                {17, 175, 3, 1}, {23, 297, 0, 1}, {24, 297, 0, 1}});
+        checkChest(loot::pillage::village_taiga_house, 2801, {
+                {0, 392, 0, 1}, {1, 17, 1, 1}, {3, 452, 0, 1}, {8, 17, 1, 1}, {17, 17, 1, 1},
+                {20, 17, 1, 1}, {21, 452, 0, 2}, {26, 392, 0, 1}});
+    }
+
+    TEST_CASE("village tannery") {
+        checkChest(loot::pillage::village_tannery, 2900, {
+                {3, 334, 0, 1}, {15, 301, 0, 1}, {20, 297, 0, 1}, {25, 297, 0, 1}, {26, 297, 0, 1}});
+        checkChest(loot::pillage::village_tannery, 2901, {
+                {1, 297, 0, 1}, {11, 297, 0, 2}, {13, 388, 0, 1}, {14, 388, 0, 1}, {21, 297, 0, 1},
+                {23, 300, 0, 1}, {24, 297, 0, 1}});
+    }
+
+    TEST_CASE("village temple") {
+        checkChest(loot::pillage::village_temple, 3000, {
+                {1, 297, 0, 1}, {2, 331, 0, 1}, {3, 367, 0, 1}, {9, 297, 0, 3}, {10, 367, 0, 1},
+                {11, 367, 0, 1}, {13, 367, 0, 1}, {15, 331, 0, 1}, {16, 367, 0, 1}});
+        checkChest(loot::pillage::village_temple, 3001, {
+                {1, 367, 0, 1}, {4, 297, 0, 1}, {8, 297, 0, 2}, {9, 388, 0, 1}, {16, 351, 4, 1},
+                {18, 351, 4, 1}, {21, 351, 4, 3}, {23, 297, 0, 1}, {25, 297, 0, 1}, {26, 367, 0, 1}});
+    }
+
+    TEST_CASE("village toolsmith") {
+        checkChest(loot::pillage::village_toolsmith, 3100, {
+                {2, 256, 0, 1}, {4, 297, 0, 1}, {8, 280, 0, 1}, {9, 280, 0, 1}, {10, 280, 0, 1},
+                {15, 297, 0, 1}, {18, 297, 0, 1}, {25, 280, 0, 1}});
+        checkChest(loot::pillage::village_toolsmith, 3101, {
+                {1, 280, 0, 1}, {2, 265, 0, 1}, {3, 280, 0, 1}, {4, 265, 0, 1}, {6, 280, 0, 1},
+                {10, 297, 0, 1}, {17, 297, 0, 1}, {18, 265, 0, 1}, {22, 280, 0, 1}, {25, 257, 0, 1},
+                {26, 265, 0, 2}});
+    }
+
+    TEST_CASE("village weaponsmith") {
+        checkChest(loot::pillage::village_weaponsmith, 3200, {
+                {0, 297, 0, 1}, {2, 265, 0, 1}, {5, 264, 0, 1}, {7, 260, 0, 1}, {8, 264, 0, 1},
+                {10, 307, 0, 1}, {17, 265, 0, 1}, {19, 265, 0, 1}, {24, 260, 0, 1}});
+        checkChest(loot::pillage::village_weaponsmith, 3201, {
+                {4, 260, 0, 1}, {5, 260, 0, 1}, {8, 260, 0, 1}, {9, 266, 0, 1}, {13, 49, 0, 4},
+                {14, 49, 0, 1}});
+    }
+
+    TEST_CASE("woodland mansion") {
+        checkChest(loot::pillage::woodland_mansion, 1601, {
+                {2, 287, 0, 3}, {7, 263, 0, 1}, {8, 352, 0, 2}, {12, 367, 0, 1}, {13, 287, 0, 1},
+                {14, 2256, 0, 1}, {15, 421, 0, 1}, {17, 263, 0, 1}, {19, 263, 0, 1}, {22, 352, 0, 1},
+                {23, 352, 0, 1}, {26, 352, 0, 2}});
+        checkChest(loot::pillage::woodland_mansion, 1603, {
+                {0, 263, 0, 1}, {2, 289, 0, 1}, {3, 263, 0, 1}, {5, 289, 0, 2}, {7, 2257, 0, 1},
+                {9, 367, 0, 1}, {11, 263, 0, 1}, {12, 289, 0, 1}, {13, 289, 0, 1}, {17, 296, 0, 1},
+                {20, 296, 0, 1}, {22, 367, 0, 2}, {25, 367, 0, 1}, {26, 367, 0, 3}});
     }
 }

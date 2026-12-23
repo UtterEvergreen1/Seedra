@@ -119,14 +119,18 @@ namespace loot {
             Container<ContainerSize> &containerIn, RNG &rng, const auto &table) {
         using table_t = std::decay_t<decltype(table)>;
         static constexpr bool Legacy = false;
+        // an entry with a count of 0 stands for "nothing" and takes no slot
+        auto addRolledItem = [&](const lce::ItemState &item) {
+            if (item.getCount() != 0) containerIn.addItem(item);
+        };
         switch (table_t::k_TableType) {
             case LootTableType::RETURNS_1: {
-                containerIn.addItem(table.template rollLootItem<ContainerSize, Legacy>(containerIn, rng));
+                addRolledItem(table.template rollLootItem<ContainerSize, Legacy>(containerIn, rng));
                 break;
             }
             case LootTableType::RETURNS_N: {
                 unrollLoop<table_t::k_MinRoll>([&](auto) {
-                    containerIn.addItem(table.template rollLootItem<ContainerSize, Legacy>(containerIn, rng));
+                    addRolledItem(table.template rollLootItem<ContainerSize, Legacy>(containerIn, rng));
                 });
                 break;
             }
@@ -134,7 +138,7 @@ namespace loot {
                 const i32 rollCount = table.template getRollCount<Legacy>(rng);
                 for (int i = 0; i < rollCount; i += 1) {
                     auto item = table.template rollLootItem<ContainerSize, Legacy>(containerIn, rng);
-                    containerIn.addItem(item);
+                    addRolledItem(item);
                 }
                 break;
             }
