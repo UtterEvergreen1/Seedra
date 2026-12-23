@@ -283,9 +283,11 @@ namespace build::mineshaft {
                               piece.m_maxZ - piece.m_minZ);
             piece.fillWithAir(worldIn, chunkBB, 0, 0, 1, piece.m_maxX - piece.m_minX, 3 - 1,
                               piece.m_maxZ - piece.m_minZ - 1);
-            piece.fillWithAir(worldIn, chunkBB, 1, -2, 0, piece.m_maxX - piece.m_minX - 1, piece.m_maxY - piece.m_minY,
+            piece.fillWithAir(worldIn, chunkBB, 1, piece.m_maxY - piece.m_minY - 2, 0,
+                              piece.m_maxX - piece.m_minX - 1, piece.m_maxY - piece.m_minY,
                               piece.m_maxZ - piece.m_minZ);
-            piece.fillWithAir(worldIn, chunkBB, 0, -2, 1, piece.m_maxX - piece.m_minX, piece.m_maxY - piece.m_minY,
+            piece.fillWithAir(worldIn, chunkBB, 0, piece.m_maxY - piece.m_minY - 2, 1,
+                              piece.m_maxX - piece.m_minX, piece.m_maxY - piece.m_minY,
                               piece.m_maxZ - piece.m_minZ - 1);
             piece.fillWithAir(worldIn, chunkBB, 1, 3, 1, piece.m_maxX - piece.m_minX - 1, 3,
                               piece.m_maxZ - piece.m_minZ - 1);
