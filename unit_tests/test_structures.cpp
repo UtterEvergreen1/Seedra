@@ -667,3 +667,15 @@ TEST_SUITE("Stronghold_placement") {
     }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+//  Biome layers
+// ─────────────────────────────────────────────────────────────────────────────
+TEST_SUITE("Biome_layers_1_95") {
+
+    TEST_CASE("swamp next to bamboo jungle stays swamp") {
+        const Generator g(lce::CONSOLE::PS4, LCEVERSION::PILLAGE, 6395082679994414617LL, lce::WORLDSIZE::CLASSIC,
+                          lce::BIOMESCALE::LARGE);
+        CHECK(g.getBiomeIdAt(4, 93, 50) == biome_t::swamp);
+        CHECK(g.getBiomeIdAt(4, 95, 54) == biome_t::swamp);
+    }
+}
