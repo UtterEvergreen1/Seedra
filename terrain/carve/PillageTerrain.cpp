@@ -235,7 +235,8 @@ void PillageTerrain::placeSurface() {
     c_int startZ = m_chunkPos.z * 16;
     const std::vector<biome_t> biomes = getBiomes(*m_g, 1, startX, startZ, 16);
     std::array<double, 256> noises;
-    m_g->getChunkNoise().surfaceNoise.getRegion<16, 16, 0.0625, 0.0625, 0.5, 1.0>(m_g->getConsole(), noises, startX, startZ);
+    // PS4 1.95 uses the same scale (1 / 24) for every level, which is the Wii U formula of getRegion
+    m_g->getChunkNoise().surfaceNoise.getRegion<16, 16, 0.0625, 0.0625, 0.5, 1.0>(lce::CONSOLE::WIIU, noises, startX, startZ);
 
     // like in Java, most surfaces swap x and z inside the chunk
     for (int i = 0; i < 16; ++i) {

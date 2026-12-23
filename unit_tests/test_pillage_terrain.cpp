@@ -32,16 +32,22 @@ static Counts countBlocks(const i64 seed, const lce::BIOMESCALE scale, const Pos
 TEST_SUITE("Terrain_1_95") {
 
     TEST_CASE("iceberg") {
-        const Counts expected = {{{STONE_ID, 0}, 7843}, {{BEDROCK_ID, 0}, 704}, {{STILL_WATER_ID, 0}, 6168},
-                                 {{GRAVEL_ID, 0}, 256}, {{SNOW_BLOCK_ID, 0}, 2}, {{PACKED_ICE_ID, 0}, 2043}};
+        const Counts expected = {{{STONE_ID, 0}, 7837}, {{BEDROCK_ID, 0}, 710}, {{STILL_WATER_ID, 0}, 6698},
+                                 {{GRAVEL_ID, 0}, 256}, {{PACKED_ICE_ID, 0}, 992}};
         CHECK(countBlocks(-7363658318171358612LL, lce::BIOMESCALE::LARGE, {4, -6}) == expected);
     }
 
+    TEST_CASE("iceberg next to a chunk border") {
+        const Counts expected = {{{STONE_ID, 0}, 10515}, {{BEDROCK_ID, 0}, 706}, {{STILL_WATER_ID, 0}, 4006},
+                                 {{GRAVEL_ID, 0}, 256}, {{PACKED_ICE_ID, 0}, 965}};
+        CHECK(countBlocks(4597LL, lce::BIOMESCALE::MEDIUM, {-10, 8}) == expected);
+    }
+
     TEST_CASE("badlands with pillars") {
-        const Counts expected = {{{STONE_ID, 0}, 15121}, {{BEDROCK_ID, 0}, 651},
-                                 {{STAINED_HARDENED_CLAY_ID, 0}, 226}, {{STAINED_HARDENED_CLAY_ID, 1}, 503},
-                                 {{STAINED_HARDENED_CLAY_ID, 8}, 268}, {{STAINED_HARDENED_CLAY_ID, 12}, 1023},
-                                 {{STAINED_HARDENED_CLAY_ID, 14}, 502}, {{HARDENED_CLAY_ID, 0}, 2986}};
+        const Counts expected = {{{STONE_ID, 0}, 14929}, {{BEDROCK_ID, 0}, 651},
+                                 {{STAINED_HARDENED_CLAY_ID, 0}, 199}, {{STAINED_HARDENED_CLAY_ID, 1}, 501},
+                                 {{STAINED_HARDENED_CLAY_ID, 8}, 261}, {{STAINED_HARDENED_CLAY_ID, 12}, 1044},
+                                 {{STAINED_HARDENED_CLAY_ID, 14}, 501}, {{HARDENED_CLAY_ID, 0}, 3055}};
         CHECK(countBlocks(-4187826136511599541LL, lce::BIOMESCALE::LARGE, {18, 0}) == expected);
     }
 
@@ -52,17 +58,18 @@ TEST_SUITE("Terrain_1_95") {
     }
 
     TEST_CASE("high mountains end below 128") {
-        const Counts expected = {{{STONE_ID, 0}, 23248}, {{GRASS_ID, 0}, 256}, {{DIRT_ID, 0}, 458}, {{BEDROCK_ID, 0}, 637}};
+        const Counts expected = {{{STONE_ID, 0}, 23047}, {{GRASS_ID, 0}, 132}, {{DIRT_ID, 0}, 679},
+                                 {{DIRT_ID, 1}, 104}, {{BEDROCK_ID, 0}, 637}};
         CHECK(countBlocks(5470293735777771759LL, lce::BIOMESCALE::LARGE, {-9, 23}) == expected);
     }
 
     TEST_CASE("bamboo jungle hills are flat") {
-        const Counts expected = {{{STONE_ID, 0}, 15334}, {{GRASS_ID, 0}, 256}, {{DIRT_ID, 0}, 531}, {{BEDROCK_ID, 0}, 629}};
+        const Counts expected = {{{STONE_ID, 0}, 15328}, {{GRASS_ID, 0}, 256}, {{DIRT_ID, 0}, 537}, {{BEDROCK_ID, 0}, 629}};
         CHECK(countBlocks(-329661855349431951LL, lce::BIOMESCALE::MEDIUM, {-11, 20}) == expected);
     }
 
     TEST_CASE("swamp water and lily pads") {
-        const Counts expected = {{{STONE_ID, 0}, 14356}, {{GRASS_ID, 0}, 69}, {{DIRT_ID, 0}, 877},
+        const Counts expected = {{{STONE_ID, 0}, 14595}, {{GRASS_ID, 0}, 69}, {{DIRT_ID, 0}, 638},
                                  {{BEDROCK_ID, 0}, 639}, {{STILL_WATER_ID, 0}, 187}, {{LILY_PAD_ID, 0}, 13}};
         CHECK(countBlocks(-8178004526112471063LL, lce::BIOMESCALE::MEDIUM, {-7, -11}) == expected);
     }
