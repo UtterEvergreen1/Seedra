@@ -10,6 +10,7 @@
 #include "terrain/carve/RavineGenerator.hpp"
 #include "terrain/carve/WaterCaveGenerator.hpp"
 #include "terrain/carve/WaterRavineGenerator.hpp"
+#include "terrain/carve/PillageTerrain.hpp"
 
 #include "common/timer.hpp"
 #include "structures/gen2/ocean_monument/OceanMonumentPieces.hpp"
@@ -18,6 +19,14 @@
 
 namespace Chunk {
     void provideChunk(ChunkPrimer *chunkPrimer, const Generator &g, const Pos2D& chunkPos) {
+        if (g.getLCEVersion() == LCEVERSION::PILLAGE) {
+            chunkPrimer->isModifying.store(true);
+            PillageTerrain(g).provideChunk(chunkPrimer, chunkPos);
+            chunkPrimer->stage = Stage::STAGE_WATER_CAVES;
+            chunkPrimer->isModifying.store(false);
+            return;
+        }
+
         ChunkGeneratorOverWorld chunk(g);
         chunkPrimer->isModifying.store(true);
         chunk.provideChunk(chunkPrimer, chunkPos);

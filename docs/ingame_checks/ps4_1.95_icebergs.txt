@@ -1,0 +1,25 @@
+Icebergs of PS4 1.95: seeds to check in the game
+
+World: PS4 1.95, Classic size, and the biome scale of the table.
+Close the game completely and make the world as the first one after starting it. The shape of icebergs
+comes from the seed of the world that was open before, and after starting the game that is 0.
+
+"top" is the y of the highest ice or snow block within 3 blocks of x, z. The sea is at y 62.
+"after 4597" is the top at the same place when seed 4597 was open before, without closing the game.
+0 means there is no ice at that place.
+
+  seed   scale    x, z          top    after 4597   checked in game
+  361    Small    -135, -62     91     69          
+  353    Small    -154, 38      90     69          
+  160    Small    -17, 129      88     0           
+  361    Medium   -135, -62     91     69          
+  160    Medium   -55, -104     88     0           
+  390    Medium   -99, -163     88     0           
+  101    Large    154, 12       92     0           
+  361    Large    -135, -62     91     69          
+  193    Large    -193, 29      90     90          
+
+Already checked on a PS4 (Classic, Medium), compared by eye:
+  seed 4597 as the first world, around x -146, z 143: tall iceberg, as predicted
+  seed 1683 opened after it: iceberg around x 79, z 223 and none at x 26, z 227, as predicted
+The other rows have not been looked at on a console yet. Please write it down here if you do.

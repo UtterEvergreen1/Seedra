@@ -239,6 +239,7 @@ if(LC_BUILD_EXECUTABLE)
         unit_tests/test_piece_weight.cpp
         unit_tests/test_loot.cpp
         unit_tests/test_terrain.cpp
+        unit_tests/test_pillage_terrain.cpp  # land and surface of PS4 1.95
         unit_tests/test_structures.cpp  # structure + stronghold placement tests
     )
     # All .cpp deps (generator, biomes, structures, loot, lce…) are provided by LIB_Seedra

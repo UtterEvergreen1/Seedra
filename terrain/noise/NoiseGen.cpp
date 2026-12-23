@@ -684,6 +684,7 @@ template void NoiseGeneratorSimplex::add<16, 16>(std::array<double, 256>&, doubl
 
 template void NoiseGeneratorImproved::add<5, 1, 5>(const Generator *, std::array<double, 25> &, double, double, double, double, double, double, double) const;
 template void NoiseGeneratorImproved::add<5, 33, 5>(const Generator *, std::array<double, 825> &, double, double, double, double, double, double, double) const;
+template void NoiseGeneratorImproved::add<5, 17, 5>(const Generator *, std::array<double, 425> &, double, double, double, double, double, double, double) const;
 
 template class NoiseGeneratorOctaves<8>;
 template class NoiseGeneratorOctaves<16>;
@@ -691,3 +692,7 @@ template class NoiseGeneratorOctaves<16>;
 template void NoiseGeneratorOctaves<16>::getRegion<double, 5,  1, 5, 200.0,   1.0,      200.0  >(const Generator *, std::array<double, 25> &, int, int, int) const;
 template void NoiseGeneratorOctaves<8>::getRegion<double, 5, 33, 5, 8.55515, 4.277575, 8.55515>(const Generator *, std::array<double, 825> &, int, int, int) const;
 template void NoiseGeneratorOctaves<16>::getRegion<double, 5, 33, 5, 684.412, 684.412,  684.412>(const Generator *, std::array<double, 825> &, int, int, int) const;
+
+// LCEVERSION::PILLAGE: 17 heights, scales are 32-bit numbers
+template void NoiseGeneratorOctaves<8>::getRegion<double, 5, 17, 5, static_cast<double>(684.412F / 80.0F), static_cast<double>(684.412F / 160.0F), static_cast<double>(684.412F / 80.0F)>(const Generator *, std::array<double, 425> &, int, int, int) const;
+template void NoiseGeneratorOctaves<16>::getRegion<double, 5, 17, 5, static_cast<double>(684.412F), static_cast<double>(684.412F), static_cast<double>(684.412F)>(const Generator *, std::array<double, 425> &, int, int, int) const;
