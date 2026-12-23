@@ -476,9 +476,11 @@ public:
      * @param validBiomes The valid biomes as a 64-bit value.
      * @param rng The random number generator.
      * @param passes The number of passes to perform.
+     * @param mutatedValidBiomes The mutated valid biomes as a 64-bit value (optional).
      * @return The position of the located biome.
      */
-    ND Pos2D locateBiome(i32 x, i32 z, i32 radius, u64 validBiomes, RNG &rng, i32 *passes) const;
+    ND Pos2D locateBiome(i32 x, i32 z, i32 radius, u64 validBiomes, RNG &rng, i32 *passes,
+                         u64 mutatedValidBiomes = 0) const;
 
     /**
      * @brief Locates a biome within a given range using a 2D position.

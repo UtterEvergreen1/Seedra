@@ -667,3 +667,29 @@ TEST_SUITE("Stronghold_placement") {
     }
 }
 
+// The chunks are from the PS4 1.95 game code
+TEST_SUITE("Stronghold_placement_1_95") {
+
+    static void checkChunk(const i64 seed, const lce::BIOMESCALE scale, const Pos2D chunk) {
+        Placement::Stronghold::setWorldSize(lce::WORLDSIZE::CLASSIC);
+        const Generator g(lce::CONSOLE::PS4, LCEVERSION::PILLAGE, seed, lce::WORLDSIZE::CLASSIC, scale);
+        const auto positions = Placement::Stronghold::getWorldPositions(g);
+        REQUIRE(positions.size() == 1);
+        CHECK(positions[0].toChunkPos() == chunk);
+    }
+
+    TEST_CASE("bamboo jungle is a valid biome") {
+        checkChunk(-4583000919795615970LL, lce::BIOMESCALE::SMALL, {6, 5});
+        checkChunk(8253096976934018119LL, lce::BIOMESCALE::MEDIUM, {4, 1});
+    }
+
+    TEST_CASE("a failed attempt picks a new angle") {
+        checkChunk(-4025982072232216168LL, lce::BIOMESCALE::MEDIUM, {4, 14});
+        checkChunk(-6563030805114093530LL, lce::BIOMESCALE::LARGE, {-4, 16});
+        checkChunk(3629506543147455142LL, lce::BIOMESCALE::LARGE, {-8, -2}); // 20 attempts
+    }
+
+    TEST_CASE("the distance is rounded as a 64-bit number") {
+        checkChunk(-5025605289518007041LL, lce::BIOMESCALE::SMALL, {-6, 18});
+    }
+}
