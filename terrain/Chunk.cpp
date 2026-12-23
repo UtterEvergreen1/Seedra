@@ -7,6 +7,7 @@
 
 #include "terrain/carve/CaveGenerator.hpp"
 #include "terrain/carve/ChunkGenerator.hpp"
+#include "terrain/carve/PillageCarver.hpp"
 #include "terrain/carve/RavineGenerator.hpp"
 #include "terrain/carve/WaterCaveGenerator.hpp"
 #include "terrain/carve/WaterRavineGenerator.hpp"
@@ -41,6 +42,11 @@ namespace Chunk {
         }
 
         chunkPrimer->isModifying.store(true);
+
+        if (world.getGenerator()->getLCEVersion() == LCEVERSION::PILLAGE && accurate) {
+            PillageCarver(*world.getGenerator()).carve(chunkPrimer, chunkPos);
+            chunkPrimer->stage = Stage::STAGE_STRUCTURE;
+        }
 
         if (world.getGenerator()->getLCEVersion() != LCEVERSION::AQUATIC &&
             (chunkPrimer->stage == Stage::STAGE_TERRAIN ||

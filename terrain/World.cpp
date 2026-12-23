@@ -82,6 +82,13 @@ void World::createChunks(const AreaRange& range) {
 
 
 void World::decorateCaves(const AreaRange& range, bool hasWaterCaves) {
+    if (g->getLCEVersion() == LCEVERSION::PILLAGE) { // carved one chunk at a time
+        for (auto chunk : range) {
+            Chunk::populateCaves(*this, chunk);
+        }
+        return;
+    }
+
     Pos2D lower = range.getLower();
     Pos2D upper = range.getUpper();
 

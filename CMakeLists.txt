@@ -240,6 +240,7 @@ if(LC_BUILD_EXECUTABLE)
         unit_tests/test_loot.cpp
         unit_tests/test_terrain.cpp
         unit_tests/test_structures.cpp  # structure + stronghold placement tests
+        unit_tests/test_carver.cpp  # caves and ravines of PS4 1.95
     )
     # All .cpp deps (generator, biomes, structures, loot, lce…) are provided by LIB_Seedra
     target_link_libraries(EXE_UnitTests PRIVATE LIB_Seedra)
