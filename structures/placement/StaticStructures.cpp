@@ -97,8 +97,6 @@ namespace Placement {
                 return StructureType::DesertPyramid;
             case biome_t::jungle:
             case biome_t::jungle_hills:
-            case biome_t::bamboo_jungle:
-            case biome_t::bamboo_jungle_hills:
                 return StructureType::JunglePyramid;
             case biome_t::swamp:
                 return StructureType::SwampHut;
