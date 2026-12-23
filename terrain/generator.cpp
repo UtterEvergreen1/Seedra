@@ -397,13 +397,14 @@ L_ok:
  * @param[in] validBiomes u64 value of the valid base biomes
  * @param[in] rng pointer to the rng state
  * @param[out] passes returns the total amount of positions picked
+ * @param[in] mutatedValidBiomes u64 value of the valid biomes with an id of 128 or more
  * @return the found position, not found if passes = 0
  */
 Pos2D Generator::locateBiome(const int x, const int z, const int radius,
-                             const u64 validBiomes, RNG &rng, int *passes) const {
+                             const u64 validBiomes, RNG &rng, int *passes, const u64 mutatedValidBiomes) const {
     Pos2D out = {x, z};
     if (this->getWorldGenerator() == WORLDGENERATOR::FLAT) {
-        if (!id_matches(this->getFixedBiome(), validBiomes)) return {x, z};
+        if (!id_matches(this->getFixedBiome(), validBiomes, mutatedValidBiomes)) return {x, z};
         if (passes != nullptr) *passes = 1;
         int rx = 0, rz = 0;
         const int randomRange = radius * 2 + 1;
@@ -431,7 +432,7 @@ Pos2D Generator::locateBiome(const int x, const int z, const int radius,
         for (int zPos = z1; zPos <= z2; ++zPos) {
             for (int xPos = x1; xPos <= x2; ++xPos) {
                 const biome_t *id = getCacheAtBlock(4, xPos, zPos);
-                if (id == nullptr || !id_matches(*id, validBiomes)) continue;
+                if (id == nullptr || !id_matches(*id, validBiomes, mutatedValidBiomes)) continue;
                 if (found == 0 || rng.nextInt(found + 1) == 0) {
                     out.x = xPos * 4;
                     out.z = zPos * 4;
@@ -443,7 +444,7 @@ Pos2D Generator::locateBiome(const int x, const int z, const int radius,
         ids = getBiomeRange(4, x1, z1, width, height);
 
         for (int i = 0; i < width * height; i++) {
-            if (!id_matches(ids[i], validBiomes)) continue;
+            if (!id_matches(ids[i], validBiomes, mutatedValidBiomes)) continue;
             if (found == 0 || rng.nextInt(found + 1) == 0) {
                 out.x = (x1 + i % width) * 4;
                 out.z = (z1 + i / width) * 4;
