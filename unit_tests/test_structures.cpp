@@ -667,3 +667,16 @@ TEST_SUITE("Stronghold_placement") {
     }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+//  River layer
+// ─────────────────────────────────────────────────────────────────────────────
+TEST_SUITE("River_layer_1_95") {
+
+    TEST_CASE("river value 255 is a normal value") {
+        const Generator g(lce::CONSOLE::PS4, LCEVERSION::PILLAGE, 4343001224240516785LL, lce::WORLDSIZE::CLASSIC,
+                          lce::BIOMESCALE::MEDIUM);
+        // birch forest hills in the game, not river
+        CHECK(static_cast<int>(g.getBiomeIdAt(4, 22, -61)) == 28);
+        CHECK(static_cast<int>(g.getBiomeIdAt(4, 18, -57)) == 28);
+    }
+}
