@@ -6,6 +6,9 @@
 #include "structures/placement/stronghold.hpp"
 #include "structures/placement/netherfortress.hpp"
 #include "structures/placement/mineshaft.hpp"
+#include "structures/gen/mineshaft/mineshaft.hpp"
+#include "terrain/ChunkPrimer.hpp"
+#include "terrain/World.hpp"
 
 // generator / biome support
 #include "terrain/generator.hpp"
@@ -667,3 +670,29 @@ TEST_SUITE("Stronghold_placement") {
     }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+//  Mineshaft crossing
+// ─────────────────────────────────────────────────────────────────────────────
+TEST_SUITE("Mineshaft_crossing") {
+
+    TEST_CASE("two-floor crossing: solid between the floors at the sides, nothing carved below") {
+        const Generator g = makeGen(1LL);
+        World world(&g);
+        auto* chunk = new ChunkPrimer();
+        for (int x = 0; x < 16; ++x)
+            for (int z = 0; z < 16; ++z)
+                for (int y = 0; y < 64; ++y) chunk->setBlockId(x, y, z, 1);
+        world.addChunk({0, 0}, chunk);
+
+        // 5x7x5 room from (4,20,4) to (8,26,8)
+        StructureComponent piece(PT_Mineshaft_Crossing, 1, BoundingBox(4, 20, 4, 8, 26, 8), EnumFacing::SOUTH, 1);
+        RNG rng;
+        rng.setSeed(1);
+        build::mineshaft::addComponentParts(world, rng, BoundingBox::makeChunkBox(0, 0), piece);
+
+        for (const int y: {20, 21, 22, 24, 25, 26}) CHECK(chunk->getBlockId(6, y, 4) == 0); // both floors are open
+        CHECK(chunk->getBlockId(6, 23, 4) == 1); // the side between the floors stays
+        CHECK(chunk->getBlockId(6, 23, 6) == 0); // the middle is open
+        CHECK(chunk->getBlockId(6, 18, 6) == 1); // nothing below the room
+    }
+}
