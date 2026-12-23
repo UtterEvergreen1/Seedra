@@ -1,0 +1,35 @@
+World spawn of PS4 1.95: seeds to check in the game
+
+World: PS4 1.95, Classic size, and the biome scale written above each table.
+x and z are the world spawn. The game puts a player on a random block close to it, up to 10 blocks away.
+A compass always points to the world spawn.
+
+"before" is where Seedra put the spawn without this change.
+Nobody has looked at these on a console yet. Please write it down here if you do.
+
+Small biomes
+  seed    spawn x, z      biome                 before x, z     checked in game
+  134     259, 274        bamboo jungle hills   152, 240
+  873     136, 256        bamboo jungle hills   220, 256
+  1       -184, 240       taiga                 128, 244
+  8       -256, 240       forest                -40, 252
+  23      8, 256          jungle                200, 256
+  67      -224, 216       forest                80, 228
+
+Medium biomes
+  seed    spawn x, z      biome                 before x, z     checked in game
+  634     192, 256        bamboo jungle         256, 240
+  685     216, 256        bamboo jungle         -256, 132
+  1       228, 244        forest                -52, 252
+  15      -32, -335       plains                105, 186
+  16      23, -360        forest                128, 180
+  23      -230, 40        forest                0, 152
+
+Large biomes
+  seed    spawn x, z      biome                 before x, z     checked in game
+  626     -176, 256       bamboo jungle         140, 244
+  636     252, -44        bamboo jungle         -1, 366
+  8       10, 369         sunflower plains      -8, 196
+  16      64, 369         plains                128, 180
+  17      -188, 309       plains                -188, 236
+  36      258, 336        plains                136, 72
