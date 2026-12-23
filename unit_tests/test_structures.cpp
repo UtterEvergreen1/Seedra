@@ -142,6 +142,11 @@ TEST_SUITE("Feature_placement") {
         CHECK(type == StructureType::JunglePyramid);
     }
 
+    TEST_CASE("getFeatureType returns NONE in the bamboo jungle biomes") {
+        CHECK(Placement::Feature::getFeatureType(biome_t::bamboo_jungle) == StructureType::NONE);
+        CHECK(Placement::Feature::getFeatureType(biome_t::bamboo_jungle_hills) == StructureType::NONE);
+    }
+
     TEST_CASE("getFeatureType returns SwampHut in swamp biome") {
         const StructureType type = Placement::Feature::getFeatureType(biome_t::swamp);
         CHECK(type == StructureType::SwampHut);
