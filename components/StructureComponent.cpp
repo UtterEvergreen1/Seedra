@@ -228,7 +228,7 @@ void StructureComponent::generateChest(const BoundingBox& chunkBB, const Structu
     c_int xPos = piece.getWorldX(x, z);
     c_int yPos = piece.getWorldY(y);
     c_int zPos = piece.getWorldZ(x, z);
-    if (intersectsWithBlock(chunkBB, xPos & 15, yPos, zPos & 15)) {
+    if (intersectsWithBlock(chunkBB, xPos, yPos, zPos)) {
         rng.advance<2>(); // nextLong for loot table seed
     }
 }
