@@ -4,6 +4,9 @@
 #include "common/StringHash.hpp"
 #include "common/range.hpp"
 #include "common/rng.hpp"
+#include "lce/blocks/blockID.hpp"
+#include "terrain/Chunk.hpp"
+#include "terrain/World.hpp"
 #include "terrain/biomes/biomeDepthAndScale.hpp"
 #include "terrain/noise/noise.hpp"
 
@@ -400,10 +403,11 @@ L_ok:
  * @return the found position, not found if passes = 0
  */
 Pos2D Generator::locateBiome(const int x, const int z, const int radius,
-                             const u64 validBiomes, RNG &rng, int *passes) const {
+                             const u64 validBiomes, RNG &rng, int *passes,
+                             const u64 mutatedValidBiomes) const {
     Pos2D out = {x, z};
     if (this->getWorldGenerator() == WORLDGENERATOR::FLAT) {
-        if (!id_matches(this->getFixedBiome(), validBiomes)) return {x, z};
+        if (!id_matches(this->getFixedBiome(), validBiomes, mutatedValidBiomes)) return {x, z};
         if (passes != nullptr) *passes = 1;
         int rx = 0, rz = 0;
         const int randomRange = radius * 2 + 1;
@@ -431,7 +435,7 @@ Pos2D Generator::locateBiome(const int x, const int z, const int radius,
         for (int zPos = z1; zPos <= z2; ++zPos) {
             for (int xPos = x1; xPos <= x2; ++xPos) {
                 const biome_t *id = getCacheAtBlock(4, xPos, zPos);
-                if (id == nullptr || !id_matches(*id, validBiomes)) continue;
+                if (id == nullptr || !id_matches(*id, validBiomes, mutatedValidBiomes)) continue;
                 if (found == 0 || rng.nextInt(found + 1) == 0) {
                     out.x = xPos * 4;
                     out.z = zPos * 4;
@@ -443,7 +447,7 @@ Pos2D Generator::locateBiome(const int x, const int z, const int radius,
         ids = getBiomeRange(4, x1, z1, width, height);
 
         for (int i = 0; i < width * height; i++) {
-            if (!id_matches(ids[i], validBiomes)) continue;
+            if (!id_matches(ids[i], validBiomes, mutatedValidBiomes)) continue;
             if (found == 0 || rng.nextInt(found + 1) == 0) {
                 out.x = (x1 + i % width) * 4;
                 out.z = (z1 + i / width) * 4;
@@ -582,7 +586,9 @@ Pos2D Generator::estimateSpawn(RNG &rng) const {
     int found;
 
     rng.setSeed(static_cast<u64>(getWorldSeed()));
-    Pos2D spawn = locateBiome(0, 0, 256, Generator::SPAWN_BIOMES, rng, &found);
+    const bool pillage = getConsole() == lce::CONSOLE::PS4 && getLCEVersion() == LCEVERSION::PILLAGE;
+    Pos2D spawn = locateBiome(0, 0, 256, Generator::SPAWN_BIOMES, rng, &found,
+                              pillage ? Generator::PILLAGE_SPAWN_BIOMES_MUTATED : 0);
     if (!found) spawn.x = spawn.z = 8;
 
     return spawn;
@@ -590,6 +596,9 @@ Pos2D Generator::estimateSpawn(RNG &rng) const {
 
 /// Finds the spawn block coordinates (not currently correct in wooded_badlands_plateau or mesa_plateau_stone).
 MU Pos2D Generator::getSpawnBlock() const {
+    if (getConsole() == lce::CONSOLE::PS4 && getLCEVersion() == LCEVERSION::PILLAGE)
+        return getPillageSpawnBlock();
+
     RNG rng;
     Pos2D spawn = estimateSpawn(rng);
 
@@ -601,12 +610,9 @@ MU Pos2D Generator::getSpawnBlock() const {
     int grass = 0;
 
     for (int i = 0; i < 1000; i++) {
-        const int res = mapApproxHeight(&y, &id, &sn, spawn.x >> 2, spawn.z >> 2, 1, 1);
+        MU const int res = mapApproxHeight(&y, &id, &sn, spawn.x >> 2, spawn.z >> 2, 1, 1);
         // getBiomeDepthAndScale(id, nullptr, nullptr, &grass);
         getBiomeDepthAndScale<false, false, true, false>(id, nullptr, nullptr, &grass, nullptr);
-
-        printf("res=%d, id=%d, spawn=(%d, %d), y=%.2f grass=%d\n",
-               res, id, spawn.x, spawn.z, y, grass);
 
         if (grass > 0 && y >= static_cast<float>(grass)) break;
 
@@ -618,6 +624,44 @@ MU Pos2D Generator::getSpawnBlock() const {
 
         if (spawn.z > this->getWorldCoordinateBounds() || spawn.z < -this->getWorldCoordinateBounds())
             spawn.z = 0;
+    }
+
+    return spawn;
+}
+
+bool Generator::isPillageSpawnBlock(const ChunkPrimer &chunk, const i32 x, const i32 z) {
+    constexpr i32 SEA_LEVEL = 63;
+    i32 y = SEA_LEVEL;
+    while (y < 255 && chunk.getBlockId(x & 15, y + 1, z & 15) != lce::blocks::AIR_ID) ++y;
+    return chunk.getBlockId(x & 15, y, z & 15) == lce::blocks::GRASS_ID;
+}
+
+Pos2D Generator::getPillageSpawnBlock() const {
+    RNG rng;
+    Pos2D spawn = estimateSpawn(rng);
+    const i32 bounds = this->getWorldCoordinateBounds();
+
+    // one step of the walk, a coordinate that leaves the world goes back to 0
+    auto step = [&rng, bounds](const i32 value) {
+        const i32 plus = rng.nextInt(64);
+        const i32 minus = rng.nextInt(64);
+        const i32 next = value + plus - minus;
+        return next >= bounds || next < -bounds ? 0 : next;
+    };
+
+    // the game carves a chunk before it looks for grass, so a cave or ravine can remove the grass or open a lower block
+    World world(this);
+    for (int i = 0; i < 1000; i++) {
+        const Pos2D chunkPos = {spawn.x >> 4, spawn.z >> 4};
+        const ChunkPrimer *chunk = world.getChunk(chunkPos);
+        if (chunk == nullptr) {
+            chunk = world.getOrCreateChunk(chunkPos);
+            Chunk::populateCaves(world, chunkPos);
+        }
+        if (isPillageSpawnBlock(*chunk, spawn.x, spawn.z)) break;
+
+        spawn.x = step(spawn.x);
+        spawn.z = step(spawn.z);
     }
 
     return spawn;

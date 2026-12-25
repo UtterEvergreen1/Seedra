@@ -10,6 +10,8 @@
 #include "components/BoundingBox.hpp"
 #include "noise/NoiseGen.hpp"
 
+class ChunkPrimer;
+
 
 class Biome;
 struct Layer;
@@ -114,6 +116,15 @@ class Generator {
     static constexpr u64 SPAWN_BIOMES
             = makeBiomeBitmask<biome_t::forest, biome_t::plains, biome_t::taiga, biome_t::taiga_hills,
                                biome_t::wooded_hills, biome_t::jungle, biome_t::jungle_hills>();
+
+    /**
+     * @brief Spawn biomes with an id above 127 that PS4 1.95 adds: bamboo jungle and bamboo jungle hills.
+     *
+     * Bit n stands for biome id 128 + n.
+     */
+    static constexpr u64 PILLAGE_SPAWN_BIOMES_MUTATED
+            = 1ULL << (static_cast<int>(biome_t::bamboo_jungle) - 128)
+            | 1ULL << (static_cast<int>(biome_t::bamboo_jungle_hills) - 128);
 
     /**
      * @brief The world config containing settings for world generation.
@@ -476,9 +487,11 @@ public:
      * @param validBiomes The valid biomes as a 64-bit value.
      * @param rng The random number generator.
      * @param passes The number of passes to perform.
+     * @param mutatedValidBiomes The valid biomes with an id above 127 as a 64-bit value.
      * @return The position of the located biome.
      */
-    ND Pos2D locateBiome(i32 x, i32 z, i32 radius, u64 validBiomes, RNG &rng, i32 *passes) const;
+    ND Pos2D locateBiome(i32 x, i32 z, i32 radius, u64 validBiomes, RNG &rng, i32 *passes,
+                         u64 mutatedValidBiomes = 0) const;
 
     /**
      * @brief Locates a biome within a given range using a 2D position.
@@ -517,6 +530,21 @@ public:
      */
     ND Pos2D getSpawnBlock() const;
 
+private:
+    /**
+     * @brief Checks if the world can spawn a player at a block, like PS4 1.95 does.
+     *
+     * The first block from sea level up that has air above it must be grass.
+     * @param chunk The chunk that holds the block.
+     * @param x The X-coordinate of the block.
+     * @param z The Z-coordinate of the block.
+     */
+    ND static bool isPillageSpawnBlock(const ChunkPrimer &chunk, i32 x, i32 z);
+
+    /// The world spawn of PS4 1.95.
+    ND Pos2D getPillageSpawnBlock() const;
+
+public:
     /**
      * @brief Checks if a biome ID matches the valid biomes.
      * @param id The biome ID.
