@@ -6,8 +6,8 @@
 #include "common/rng.hpp"
 #include "lce/blocks/blockID.hpp"
 #include "terrain/Chunk.hpp"
+#include "terrain/World.hpp"
 #include "terrain/biomes/biomeDepthAndScale.hpp"
-#include <memory>
 #include "terrain/noise/noise.hpp"
 
 
@@ -649,13 +649,14 @@ Pos2D Generator::getPillageSpawnBlock() const {
         return next >= bounds || next < -bounds ? 0 : next;
     };
 
-    std::unique_ptr<ChunkPrimer> chunk;
-    Pos2D chunkPos;
+    // the game carves a chunk before it looks for grass, so a cave or ravine can remove the grass or open a lower block
+    World world(this);
     for (int i = 0; i < 1000; i++) {
-        const Pos2D wanted = {spawn.x >> 4, spawn.z >> 4};
-        if (chunk == nullptr || wanted.x != chunkPos.x || wanted.z != chunkPos.z) {
-            chunk.reset(Chunk::provideNewChunk(*this, wanted));
-            chunkPos = wanted;
+        const Pos2D chunkPos = {spawn.x >> 4, spawn.z >> 4};
+        const ChunkPrimer *chunk = world.getChunk(chunkPos);
+        if (chunk == nullptr) {
+            chunk = world.getOrCreateChunk(chunkPos);
+            Chunk::populateCaves(world, chunkPos);
         }
         if (isPillageSpawnBlock(*chunk, spawn.x, spawn.z)) break;
 

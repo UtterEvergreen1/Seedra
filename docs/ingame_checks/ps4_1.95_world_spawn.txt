@@ -28,8 +28,19 @@ Medium biomes
 Large biomes
   seed    spawn x, z      biome                 before x, z     checked in game
   626     -176, 256       bamboo jungle         140, 244
-  636     252, -44        bamboo jungle         -1, 366
+  636     260, -37        bamboo jungle         -1, 366
   8       10, 369         sunflower plains      -8, 196
   16      64, 369         plains                128, 180
   17      -188, 309       plains                -188, 236
   36      258, 336        plains                136, 72
+
+Seeds where a cave or ravine moves the spawn
+The game carves caves and ravines before it looks for grass, so the first place is not grass any more.
+  biomes  seed    spawn x, z      without caves x, z     checked in game
+  Small   14      255, 208        256, 200
+  Small   91      199, 225        212, 256
+  Medium  68      103, 198        80, 256
+  Medium  129     49, 290         76, 252
+  Large   42      -217, -124      -252, -140
+  Large   68      225, 218        204, 244
+  Large   636     260, -37        252, -44

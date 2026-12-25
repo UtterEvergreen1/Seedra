@@ -980,12 +980,22 @@ TEST_SUITE("World_spawn_1_95") {
     TEST_CASE("bamboo jungle is a spawn biome") {
         checkSpawn(873, lce::BIOMESCALE::SMALL, {136, 256});
         checkSpawn(757, lce::BIOMESCALE::MEDIUM, {-8, 240});
-        checkSpawn(636, lce::BIOMESCALE::LARGE, {252, -44});
+        checkSpawn(626, lce::BIOMESCALE::LARGE, {-176, 256});
     }
 
     TEST_CASE("the spawn block is grass") {
         checkSpawn(12, lce::BIOMESCALE::SMALL, {36, 236});
         checkSpawn(15, lce::BIOMESCALE::MEDIUM, {-32, -335});
         checkSpawn(17, lce::BIOMESCALE::LARGE, {-188, 309});
+    }
+
+    TEST_CASE("caves and ravines are carved before the grass is checked") {
+        checkSpawn(14, lce::BIOMESCALE::SMALL, {255, 208});
+        checkSpawn(91, lce::BIOMESCALE::SMALL, {199, 225});
+        checkSpawn(68, lce::BIOMESCALE::MEDIUM, {103, 198});
+        checkSpawn(129, lce::BIOMESCALE::MEDIUM, {49, 290});
+        checkSpawn(42, lce::BIOMESCALE::LARGE, {-217, -124});
+        checkSpawn(68, lce::BIOMESCALE::LARGE, {225, 218});
+        checkSpawn(636, lce::BIOMESCALE::LARGE, {260, -37});
     }
 }
