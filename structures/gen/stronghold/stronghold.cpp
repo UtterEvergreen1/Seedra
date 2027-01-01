@@ -91,8 +91,13 @@ namespace gen {
      * @param chunkZ z coordinate of the chunk
      */
     void Stronghold::generate(c_i64 worldSeed, c_int chunkX, c_int chunkZ) {
+        return generateShifted(worldSeed, chunkX, chunkZ, 0);
+    }
+
+    void Stronghold::generateShifted(c_i64 worldSeed, c_int chunkX, c_int chunkZ, u64 extraDraws, int forcedFacing) {
         m_rng = RNG::getLargeFeatureSeed(worldSeed, chunkX, chunkZ);
         m_rng.advance();
+        if (extraDraws) { m_rng.skipNextN(extraDraws); }
         m_startPos.x = (chunkX << 4) + 2;
         m_startPos.z = (chunkZ << 4) + 2;
 
@@ -100,7 +105,8 @@ namespace gen {
             reset();
 
             // creates starting staircase
-            EnumFacing direction = FACING_HORIZONTAL[m_rng.nextInt(4)];
+            const int facingIndex = m_rng.nextInt(4);
+            EnumFacing direction = FACING_HORIZONTAL[forcedFacing >= 0 ? (forcedFacing & 3) : facingIndex];
             BoundingBox stairsBoundingBox = StructureComponent::makeBoundingBox(m_startPos.x, 64, m_startPos.z, direction, 5, 11, 5);
 
             m_pieceArray[m_pieceArraySize++] = StructureComponent(PT_Stronghold_StairsDown, 0, stairsBoundingBox, direction, 1);

@@ -4,6 +4,7 @@
 #include "common/StringHash.hpp"
 #include "common/range.hpp"
 #include "common/rng.hpp"
+#include "structures/__include.hpp"
 #include "terrain/biomes/biomeDepthAndScale.hpp"
 #include "terrain/noise/noise.hpp"
 
@@ -36,6 +37,9 @@ Generator::Generator(const Generator &other) {
 }
 
 void Generator::setup() {
+    // structure placement statics depend on the world size (region size / chunk range /
+    // world-edge margin); keep them in sync with this generator's config.
+    Placement::setWorldSize(this->getWorldSize());
     this->m_biomeCaches.reserve(5); // for scales 1, 4, 16, 64, 256
     for (int cacheScale = 1; cacheScale <= 256; cacheScale <<= 2) {
         this->m_biomeCaches.emplace_back(cacheScale, this->m_config.getWorldBounds() >> (cacheScale >> 1));
@@ -176,6 +180,7 @@ MU void Generator::changeWorldSize(const lce::WORLDSIZE size) {
     if (this->getWorldSize() == size) return;
 
     this->m_config.setWorldSize(size);
+    Placement::setWorldSize(size);
     this->reloadCache();
 }
 
@@ -605,8 +610,8 @@ MU Pos2D Generator::getSpawnBlock() const {
         // getBiomeDepthAndScale(id, nullptr, nullptr, &grass);
         getBiomeDepthAndScale<false, false, true, false>(id, nullptr, nullptr, &grass, nullptr);
 
-        printf("res=%d, id=%d, spawn=(%d, %d), y=%.2f grass=%d\n",
-               res, id, spawn.x, spawn.z, y, grass);
+        /*printf("res=%d, id=%d, spawn=(%d, %d), y=%.2f grass=%d\n",
+               res, id, spawn.x, spawn.z, y, grass);*/
 
         if (grass > 0 && y >= static_cast<float>(grass)) break;
 

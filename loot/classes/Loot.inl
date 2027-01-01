@@ -299,12 +299,12 @@ namespace loot {
              tempWorld.addChunk(chestChunkPos, chunk);
              Chunk::populateCaves(tempWorld, chestChunkPos, accurate);
              // we roll rng equal to the stone bricks in the chunk that generated before the chest corridor
+             // NOTE: `tempWorld` owns `chunk` (added via addChunk) and frees it in its
+             // destructor, so we must NOT delete it manually here (that was a double free).
              if (!rolls::Stronghold::generateStructure<true>(chunk, strongholdGenerator, rng, chestChunkX, chestChunkZ,
                                                              piece)) {
-                 delete chunk;
                  return RNG::ConstructWithoutSetSeed(-1);
              }
-             delete chunk;
          } else {
              rolls::Stronghold::generateStructure<true>(nullptr, strongholdGenerator, rng, chestChunkX, chestChunkZ,
                                                         piece);
