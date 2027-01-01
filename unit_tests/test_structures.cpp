@@ -669,6 +669,23 @@ TEST_SUITE("Stronghold_placement") {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+//  Stronghold piece limit
+// ─────────────────────────────────────────────────────────────────────────────
+TEST_SUITE("Stronghold_piece_limit") {
+    // These need several attempts, and one failed attempt has more than 512 pieces (517 and 532).
+    TEST_CASE("strongholds with a very big failed attempt still generate") {
+        gen::Stronghold stronghold;
+        stronghold.generate(205428545728700LL, 6, 6);
+        CHECK(stronghold.m_portalRoomPiece != nullptr);
+        CHECK(stronghold.getPieceCount() == 163);
+
+        stronghold.generate(71558145013102LL, -8, 4);
+        CHECK(stronghold.m_portalRoomPiece != nullptr);
+        CHECK(stronghold.getPieceCount() == 134);
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 //  Stronghold rolls
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_SUITE("Stronghold_rolls") {

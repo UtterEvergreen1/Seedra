@@ -16,7 +16,7 @@ class World;
 class Generator;
 
 namespace gen {
-    static constexpr u32 STRONGHOLD_ARRAY_SIZE = 512;
+    static constexpr u32 STRONGHOLD_ARRAY_SIZE = 2048; // a failed attempt without a portal room can pass 512 pieces
 
     /**
      * @class Stronghold
