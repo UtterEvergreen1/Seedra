@@ -282,3 +282,46 @@ TEST_SUITE("RNG") {
     }
 }
 
+// ============================================================
+//  nextInt: values that have to be rolled again
+// ============================================================
+TEST_SUITE("RNG::nextInt rolls again") {
+
+    // Java's Random.nextInt(bound), written with 64-bit numbers so that nothing can overflow
+    static i32 referenceNextInt(u64 state, const i64 bound) {
+        const i64 limit = (1LL << 31) / bound * bound;
+        while (true) {
+            state = (state * 0x5DEECE66DULL + 0xBULL) & 0xFFFFFFFFFFFFULL;
+            const i64 bits = static_cast<i64>(state >> 17);
+            if (bits < limit) return static_cast<i32>(bits % bound);
+        }
+    }
+
+    // starts from states whose next 31 bits are too high for the bound
+    template<i32 N>
+    static void checkRollsAgain() {
+        const u64 limit = (1ULL << 31) / N * N;
+        int wrongTemplate = 0, wrongArgument = 0;
+        for (u64 bits = limit; bits < (1ULL << 31); ++bits) {
+            // the state before the one that gives these bits (0xDFE05BCB1365 is the inverse of 0x5DEECE66D)
+            const u64 state = (((bits << 17) - 0xBULL) * 0xDFE05BCB1365ULL) & 0xFFFFFFFFFFFFULL;
+            const i32 expected = referenceNextInt(state, N);
+            RNG a, b;
+            a.setSeed(state ^ 0x5DEECE66DULL);
+            b.setSeed(state ^ 0x5DEECE66DULL);
+            wrongTemplate += a.nextInt<N>() != expected;
+            wrongArgument += b.nextInt(N) != expected;
+        }
+        CHECK(wrongTemplate == 0);
+        CHECK(wrongArgument == 0);
+    }
+
+    TEST_CASE("nextInt<N>() and nextInt(n) roll again like Java") {
+        checkRollsAgain<3>();
+        checkRollsAgain<5>();
+        checkRollsAgain<100>();
+        checkRollsAgain<270>();
+        checkRollsAgain<325>();
+        checkRollsAgain<1000>();
+    }
+}

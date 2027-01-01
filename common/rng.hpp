@@ -170,7 +170,8 @@ public:
         do {
             bits = next<31>();
             val = bits % n;
-        } while (bits - val + n - 1 < 0);
+            // the sum may pass the i32 limit, which is only defined for unsigned numbers
+        } while (static_cast<i32>(static_cast<u32>(bits - val) + static_cast<u32>(n - 1)) < 0);
         return val;
     }
 
@@ -192,7 +193,8 @@ public:
             do {
                 bits = next<31>();
                 val = bits % N;
-            } while (bits - val + N - 1 < 0);
+                // the sum may pass the i32 limit, which is only defined for unsigned numbers
+            } while (static_cast<i32>(static_cast<u32>(bits - val) + static_cast<u32>(N - 1)) < 0);
             return val;
         }
     }
