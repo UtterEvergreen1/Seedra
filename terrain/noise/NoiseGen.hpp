@@ -162,13 +162,13 @@ public:
     void getRegion(lce::CONSOLE console, std::array<double, Width * Height> &noiseValues, double xOffset, double zOffset) const {
         memset(noiseValues.data(), 0, sizeof(noiseValues));
         double amplitude = 1.0, frequency = 1.0;
-        bool isWiiU = console == lce::CONSOLE::WIIU;
+        //bool isWiiU = console == lce::CONSOLE::WIIU;
 
         // Add noise from each level
         for (int i = 0; i < Levels; ++i) {
-            c_double coordinateMultiplier = isWiiU ? (frequency / 1.5) : (frequency * amplitude);
+            //c_double coordinateMultiplier = isWiiU ? (frequency / 1.5) : (frequency * amplitude);
             noiseLevels[i].template add<Width, Height>(noiseValues, xOffset, zOffset,
-                               XScale * coordinateMultiplier, ZScale * coordinateMultiplier, 0.55 / amplitude);
+                               XScale * frequency, ZScale * frequency, 0.55 / amplitude);
             frequency *= Lacunarity;
             amplitude *= Persistence;
         }
@@ -216,6 +216,13 @@ public:
     void getRegion(const Generator *g,
                              std::array<Container, XSize * YSize * ZSize> &noiseArray,
                              int xOffset, int yOffset, int zOffset) const;
+
+    /// Same as getRegion(), but with fractional offsets.  beta's gravelNoise is sampled at
+    /// y = 109.0134 (ChunkProviderGenerate.replaceBlocksForBiome), which cannot be passed as an int.
+    template<typename Container, int XSize, int YSize, int ZSize, double XScale, double YScale, double ZScale>
+    void getRegionD(const Generator *g,
+                    std::array<Container, XSize * YSize * ZSize> &noiseArray,
+                    double xOffset, double yOffset, double zOffset) const;
 };
 
 
@@ -223,10 +230,18 @@ public:
 struct ChunkNoise {
     bool initialized = false; ///< Indicates if the noise generators have been initialized.
     RNG rng; ///< The RNG state after setting up the scales.
-    NoiseGeneratorOctaves<16> minLimitPerlinNoise{}; ///< Noise generator for minimum limit Perlin noise.
-    NoiseGeneratorOctaves<16> maxLimitPerlinNoise{}; ///< Noise generator for maximum limit Perlin noise.
-    NoiseGeneratorOctaves<8> mainPerlinNoise{}; ///< Noise generator for main Perlin noise.
-    NoiseGeneratorPerlin<4> surfaceNoise{}; ///< Noise generator for surface noise.
-    NoiseGeneratorOctaves<10> scaleNoise{}; ///< Noise generator for scale noise (currently unused).
-    NoiseGeneratorOctaves<16> depthNoise{}; ///< Noise generator for depth noise.
+    // The order of these members mirrors beta 1.6.6 ChunkProviderGenerate's constructor EXACTLY, because
+    // all eight generators are initialised from one shared Random stream: f912_k(16), f911_l(16), f910_m(8),
+    // f909_n(4), f908_o(4), f922_a(10), f921_b(16), mobSpawnerNoise(8).
+    NoiseGeneratorOctaves<16> maxLimitPerlinNoise{}; ///< f912_k - blended towards at high main noise.
+    NoiseGeneratorOctaves<16> minLimitPerlinNoise{}; ///< f911_l - blended towards at low main noise.
+    NoiseGeneratorOctaves<8> mainPerlinNoise{}; ///< f910_m - the blend factor.
+    NoiseGeneratorOctaves<4> sandNoise{}; ///< f909_n - drives BOTH beta's sandNoise and gravelNoise fields.
+    NoiseGeneratorOctaves<4> stoneNoise{}; ///< f908_o - drives beta's stoneNoise (surface depth).
+    NoiseGeneratorOctaves<10> scaleNoise{}; ///< f922_a - volatility.
+    NoiseGeneratorOctaves<16> depthNoise{}; ///< f921_b - base height.
+    NoiseGeneratorOctaves<8> mobSpawnerNoise{}; ///< mobSpawnerNoise - tree density in populate().
+    NoiseGeneratorPerlin<4> tempNoise{};
+    NoiseGeneratorPerlin<4> humidNoise{};
+    NoiseGeneratorPerlin<2> detailNoise{};
 };
