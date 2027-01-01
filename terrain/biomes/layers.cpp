@@ -1706,7 +1706,7 @@ void mapBiomeEdge(const Layer* l, biome_t* out, c_int x, c_int z, c_int w, c_int
                 } else if (v11 == swamp) {
                     if (!isAny4(desert, v10, v21, v01, v12) && !isAny4(snowy_taiga, v10, v21, v01, v12) &&
                         !isAny4(snowy_tundra, v10, v21, v01, v12)) {
-                        if (!isAny4(jungle, v10, v21, v01, v12) && !isAny4(bamboo_jungle, v10, v21, v01, v12))
+                        if (!isAny4(jungle, v10, v21, v01, v12))
                             out[i + j * w] = v11;
                         else
                             out[i + j * w] = jungle_edge;
