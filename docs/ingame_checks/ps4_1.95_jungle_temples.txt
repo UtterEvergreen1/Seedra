@@ -1,0 +1,26 @@
+Jungle temples of PS4 1.95: seeds to check in the game
+
+World: PS4 1.95, Classic size, Generate Structures on, and the biome scale written in the table.
+"none": Seedra had a jungle temple there before this change, in a bamboo jungle. The game should have nothing there.
+"temple": a jungle temple in a normal jungle, did not change. These are there as a comparison.
+Nobody has looked at these on a console yet. Please write it down here if you do.
+
+  scale   seed   x, z          biome                 expected   checked in game
+  Small   5      -392, -216    jungle hills          temple
+  Small   8      -184, 328     jungle                temple
+  Small   23     120, 328      bamboo jungle         none
+  Small   44     -168, -152    bamboo jungle         none
+  Small   121    -184, -248    bamboo jungle         none
+  Small   134    328, 296      bamboo jungle         none
+  Medium  1      264, -136     bamboo jungle         none
+  Medium  8      -392, 376     bamboo jungle         none
+  Medium  8      -184, 328     jungle                temple
+  Medium  9      296, -392     jungle hills          temple
+  Medium  156    -184, -136    bamboo jungle         none
+  Medium  171    -392, -248    bamboo jungle hills   none
+  Large   1      264, -136     jungle                temple
+  Large   1      360, 40       jungle                temple
+  Large   71     360, 120      bamboo jungle hills   none
+  Large   146    -184, -152    bamboo jungle         none
+  Large   156    -392, -168    bamboo jungle         none
+  Large   267    296, -392     bamboo jungle hills   none
