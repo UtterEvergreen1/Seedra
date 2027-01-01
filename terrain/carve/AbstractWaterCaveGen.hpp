@@ -53,4 +53,8 @@ public:
      * @param accurate Whether to use accurate generation (default is true).
      */
     void generateUnderwater(ChunkPrimer *primer, Pos2D target, bool accurate = true);
+
+protected:
+    static bool canReplaceUnderwaterBlock(u16 blockAt);
+    static void floodBlock(ChunkPrimer *chunk, int x, int y, int z);
 };

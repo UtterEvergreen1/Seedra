@@ -82,23 +82,43 @@ void World::createChunks(const AreaRange& range) {
 
 
 void World::decorateCaves(const AreaRange& range, bool hasWaterCaves) {
-    Pos2D lower = range.getLower();
-    Pos2D upper = range.getUpper();
+    const Pos2D lower = range.getLower();
+    const Pos2D upper = range.getUpper();
 
-    BoundingBox bounds = BoundingBox::makeChunkBox(lower.x , lower.z);
-    bounds.encompass(BoundingBox::makeChunkBox(upper.x, upper.z));
+    const CarveChunkGrid grid(*this, lower, upper);
+    if (grid.isEmpty()) return;
 
+    // Precompute one scale-1 biome slab for O(1) ocean and top-block lookups across the entire range
+    c_bool needOceanBiomes = hasWaterCaves ||
+                             g->getLCEVersion() == LCEVERSION::AQUATIC ||
+                             g->getLCEVersion() == LCEVERSION::PILLAGE;
+    c_int margin = needOceanBiomes ? 8 : 0;
+    c_int slabMinX = (lower.x - margin) * 16;
+    c_int slabMinZ = (lower.z - margin) * 16;
+    c_int slabW = (upper.x - lower.x + 1 + margin * 2) * 16;
+    c_int slabH = (upper.z - lower.z + 1 + margin * 2) * 16;
+    c_bool useSlab = !g->isBeta() && grid.chunks.size() >= 4 && slabW <= 4096 && slabH <= 4096;
+    const CarveBiomeSlab biomeSlab(useSlab ? g : nullptr, slabMinX, slabMinZ, slabW, slabH);
+    const CarveBiomeSlab* slabPtr = biomeSlab.data != nullptr ? &biomeSlab : nullptr;
+
+    WaterCaveGenerator waterCaveGen(*this);
+    WaterRavineGenerator waterRavineGen(*this);
+    CaveGenerator caveGen(*this);
+    RavineGenerator ravineGen(*this);
+    waterCaveGen.setBiomeSlab(slabPtr);
+    waterRavineGen.setBiomeSlab(slabPtr);
+    caveGen.setBiomeSlab(slabPtr);
+    ravineGen.setBiomeSlab(slabPtr);
 
     // Water Caves
     if (hasWaterCaves) {
         const Pos2DVec_t waterCavePositions = WaterCaveGenerator::getStartingChunks(this->g, lower, upper);
         const Pos2D seedMultiplierWaterCaves = WaterCaveGenerator::getSeedMultiplier(g);
         for (c_auto &waterCavePos: waterCavePositions) {
-            WaterCaveGenerator waterCaveGen(*this);
             waterCaveGen.setupRNG(seedMultiplierWaterCaves, waterCavePos);
-            waterCaveGen.setGenBounds(bounds);
-            waterCaveGen.addFeature(*this, waterCavePos, true);
+            waterCaveGen.addFeature(grid, waterCavePos, true);
         }
+        waterRavineGen.swapOceanCache(waterCaveGen);
     }
 
     // Water Ravines
@@ -106,11 +126,10 @@ void World::decorateCaves(const AreaRange& range, bool hasWaterCaves) {
         const Pos2DVec_t waterRavinePositions = WaterRavineGenerator::getStartingChunks(this->g, lower, upper);
         const Pos2D seedMultiplierWaterRavine = WaterRavineGenerator::getSeedMultiplier(g);
         for (c_auto &waterRavinePos: waterRavinePositions) {
-            WaterRavineGenerator waterRavineGen(*this);
             waterRavineGen.setupRNG(seedMultiplierWaterRavine, waterRavinePos);
-            waterRavineGen.setGenBounds(bounds);
-            waterRavineGen.addFeature(*this, waterRavinePos, true);
+            waterRavineGen.addFeature(grid, waterRavinePos, true);
         }
+        caveGen.swapOceanCache(waterRavineGen);
     }
 
     // Caves
@@ -118,11 +137,10 @@ void World::decorateCaves(const AreaRange& range, bool hasWaterCaves) {
         const Pos2DVec_t cavePositions = CaveGenerator::getStartingChunks(this->g, lower, upper);
         const Pos2DTemplate<i64> seedMultiplierCave = CaveGenerator::getSeedMultiplier(g);
         for (c_auto &cavePos: cavePositions) {
-            CaveGenerator caveGen(*this);
             caveGen.setupRNG(seedMultiplierCave, cavePos);
-            caveGen.setGenBounds(bounds);
-            caveGen.addFeature(*this, cavePos, true);
+            caveGen.addFeature(grid, cavePos, true);
         }
+        ravineGen.swapOceanCache(caveGen);
     }
 
     // Ravines
@@ -130,15 +148,13 @@ void World::decorateCaves(const AreaRange& range, bool hasWaterCaves) {
         const Pos2DVec_t ravinePositions = RavineGenerator::getStartingChunks(this->g, lower, upper);
         const Pos2DTemplate<i64> seedMultiplierRavine = RavineGenerator::getSeedMultiplier(g);
         for (c_auto &ravinePos: ravinePositions) {
-            RavineGenerator ravineGen(*this);
             ravineGen.setupRNG(seedMultiplierRavine, ravinePos);
-            ravineGen.setGenBounds(bounds);
-            ravineGen.addFeature(*this, ravinePos, true);
+            ravineGen.addFeature(grid, ravinePos, true);
         }
     }
 
-    for (auto chunk : range) {
-        if (ChunkPrimer* chunkPrimer = getChunk(chunk); chunkPrimer != nullptr) {
+    for (ChunkPrimer* chunkPrimer : grid.chunks) {
+        if (chunkPrimer != nullptr) {
             chunkPrimer->stage = Stage::STAGE_STRUCTURE;
         }
     }

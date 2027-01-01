@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include "AbstractMapGen.hpp"
 
 /**
@@ -8,7 +10,7 @@
  *
  * This class extends AbstractMapGen and provides methods for generating
  * tunnels and rooms within a cave system. It operates on both the world
- * and individual chunk levels.
+ * (batched across a chunk range with per-chunk exactness) and individual chunk levels.
  */
 class CaveGenerator final : public AbstractMapGen {
 public:
@@ -34,42 +36,20 @@ public:
     MU static Pos2DVec_t getStartingChunks(const Generator *g, Pos2D lower, Pos2D upper);
 
     /**
+     * @brief Carves all caves from a starting chunk across all chunks in the grid using precomputed trajectories.
+     * @param grid Flat grid of loaded chunks in the target AreaRange.
+     * @param baseChunk The starting chunk position (with m_rng already seeded for baseChunk).
+     * @param accurate Whether to apply ocean biome validity checks.
+     */
+    void addFeature(const CarveChunkGrid &grid, Pos2D baseChunk, bool accurate);
+
+    /**
      * @brief Adds a cave feature to the world at the specified chunk position.
      * @param worldIn Reference to the world object.
      * @param baseChunk The base chunk position.
      * @param accurate Whether to use accurate generation.
      */
     void addFeature(World &worldIn, Pos2D baseChunk, bool accurate) override;
-
-    /**
-     * @brief Adds a tunnel to the world.
-     * @param worldIn Reference to the world object.
-     * @param theSeedModifier The seed modifier for the tunnel.
-     * @param currentChunk The current chunk position.
-     * @param start The starting position of the tunnel.
-     * @param theWidth The width of the tunnel.
-     * @param theDirection The direction of the tunnel.
-     * @param theSlope The slope of the tunnel.
-     * @param theCurrentSegment The current segment of the tunnel.
-     * @param theMaxSegment The maximum number of segments for the tunnel.
-     * @param theHeightMultiplier The height multiplier for the tunnel.
-     * @param accurate Whether to use accurate generation.
-     */
-    void addTunnel(World &worldIn, i64 theSeedModifier, Pos2D currentChunk, DoublePos3D start, float theWidth,
-                   float theDirection, float theSlope, int theCurrentSegment, int theMaxSegment,
-                   double theHeightMultiplier, bool accurate);
-
-    /**
-     * @brief Adds a room to the world.
-     * @param worldIn Reference to the world object.
-     * @param seedModifier The seed modifier for the room.
-     * @param currentChunk The current chunk position.
-     * @param roomStart The starting position of the room.
-     * @param rng Reference to the random number generator.
-     * @param accurate Whether to use accurate generation.
-     */
-    void addRoom(World &worldIn, i64 seedModifier, Pos2D currentChunk, const DoublePos3D &roomStart, RNG &rng,
-                 bool accurate);
 
     /**
      * @brief Adds a cave feature to the specified chunk.
@@ -82,43 +62,57 @@ public:
 
     /**
      * @brief Adds a tunnel to the specified chunk.
-     * @param chunkPrimer Pointer to the chunk primer.
-     * @param theSeedModifier The seed modifier for the tunnel.
-     * @param currentChunk The current chunk position.
-     * @param startPos The starting position of the tunnel.
-     * @param theWidth The width of the tunnel.
-     * @param theDirection The direction of the tunnel.
-     * @param theSlope The slope of the tunnel.
-     * @param theCurrentSegment The current segment of the tunnel.
-     * @param theMaxSegment The maximum number of segments for the tunnel.
-     * @param theHeightMultiplier The height multiplier for the tunnel.
-     * @param accurate Whether to use accurate generation.
      */
     void addTunnel(ChunkPrimer *chunkPrimer, i64 theSeedModifier, Pos2D currentChunk, DoublePos3D startPos,
-                   float theWidth,
-                   float theDirection, float theSlope, int theCurrentSegment, int theMaxSegment,
+                   float theWidth, float theDirection, float theSlope, int theCurrentSegment, int theMaxSegment,
                    double theHeightMultiplier, bool accurate);
 
     /**
      * @brief Adds a room to the specified chunk.
-     * @param chunkPrimer Pointer to the chunk primer.
-     * @param seedModifier The seed modifier for the room.
-     * @param currentChunk The current chunk position.
-     * @param roomStart The starting position of the room.
-     * @param rng Reference to the random number generator.
-     * @param accurate Whether to use accurate generation.
      */
     void addRoom(ChunkPrimer *chunkPrimer, i64 seedModifier, Pos2D currentChunk, const DoublePos3D &roomStart, RNG &rng,
                  bool accurate);
 
 private:
-    /**
-     * @brief Retrieves the top block at the specified coordinates.
-     * @param x The X-coordinate.
-     * @param z The Z-coordinate.
-     * @return The top block as an unsigned char.
-     */
-    ND unsigned char topBlock(int x, int z) const;
+    struct RecordedSegment {
+        DoublePos3D pos;
+        double width;
+        double height;
+        int index;
+    };
+
+    struct RecordedBranch {
+        DoublePos3D origin;
+        float baseWidth = 0.0F;
+        int maxSegment = 0;
+        int segCount = 0;
+        bool isRoom = false;
+        mutable i8 originOcean = -1; // -1: unknown, 0: false, 1: true
+        ChunkBounds bounds;
+        std::array<RecordedSegment, MAX_TUNNEL_SEGMENTS> segs{};
+    };
+
+    struct RecordedTunnel {
+        RecordedBranch trunk;
+        bool hasBranches = false;
+        std::array<RecordedBranch, 2> branches{};
+        ChunkBounds subtreeBounds;
+    };
+
+    void recordBranch(RecordedBranch &out, i64 seedModifier, DoublePos3D startPos, float width, float yaw, float pitch,
+                      int startSegment, int maxSegment, double heightScale, bool allowSplit,
+                      RecordedBranch *outBranches, bool &outHasBranches) const;
+
+    void replayBranch(ChunkPrimer *chunkPrimer, Pos2D currentChunk, const RecordedBranch &branch,
+                      int yScaleOffset, bool checkOcean) const;
+
+    void replayTunnel(const CarveChunkGrid &grid, Pos2D baseChunk, const RecordedTunnel &tunnel,
+                      int yScaleOffset, bool checkOcean) const;
+
+    void carveSegment(ChunkPrimer *chunkPrimer, Pos2D currentChunk, const DoublePos3D &pos,
+                      double width, double height, int yScaleOffset, bool checkOcean) const;
+
+    ND bool isOriginOcean(const RecordedBranch &branch) const;
 
     /**
      * @brief Checks if a block can be replaced during cave generation.

@@ -1,31 +1,35 @@
 #include "WaterCaveGenerator.hpp"
 
-#include "common/MathHelper.hpp"
+#include <algorithm>
+
 #include "common/constants.hpp"
+#include "lce/blocks/__include.hpp"
+
+using namespace lce::blocks;
 
 
-
-MU Pos2DVec_t WaterCaveGenerator::getStartingChunks(const Generator* g, Pos2D lower, Pos2D upper) {
-
+MU Pos2DVec_t WaterCaveGenerator::getStartingChunks(const Generator *g, Pos2D lower, Pos2D upper) {
     Pos2DVec_t chunkPositions;
     c_int sizeChecked = std::abs(upper.x - lower.x) * std::abs(upper.z - lower.z);
-    const auto reserveSize = static_cast<size_t>(static_cast<float>(sizeChecked) *RESERVE_MULTIPLIER / 15.0F + 4);
+    const auto reserveSize = static_cast<size_t>(static_cast<float>(sizeChecked) * RESERVE_MULTIPLIER / 15.0F + 4);
     chunkPositions.reserve(reserveSize);
 
     lower = lower - CHUNK_RANGE;
     upper = upper + CHUNK_RANGE;
 
     RNG rng;
-    Pos2D seedMultiplier = getSeedMultiplier(g);
+    const Pos2D seedMultiplier = getSeedMultiplier(g);
 
     Pos2D chunkPos;
     for (chunkPos.x = lower.x; chunkPos.x <= upper.x; ++chunkPos.x) {
         for (chunkPos.z = lower.z; chunkPos.z <= upper.z; ++chunkPos.z) {
             setupRNG(g, rng, seedMultiplier, chunkPos);
 
-            c_int tunnelCount = rng.nextInt(rng.nextInt(rng.nextInt(40) + 1) + 1);
+            int tunnelCount = rng.nextInt(40);
+            tunnelCount = rng.nextInt(tunnelCount + 1);
+            tunnelCount = rng.nextInt(tunnelCount + 1);
 
-            if EXPECT_TRUE (rng.nextInt(15) == 0 && tunnelCount != 0) {
+            if EXPECT_FALSE(rng.nextInt(15) == 0 && tunnelCount > 0) {
                 chunkPositions.emplace_back(chunkPos.asType<int>());
             }
         }
@@ -35,478 +39,475 @@ MU Pos2DVec_t WaterCaveGenerator::getStartingChunks(const Generator* g, Pos2D lo
 }
 
 
-void WaterCaveGenerator::addTunnel(World& worldIn, c_i64 seedModifier, Pos2D baseChunk, DoublePos3D start,
-                                   c_float theTunnelWidth, float theTunnelDirection, float theTunnelSlope,
-                                   int theCurrentSegment, int theMaxSegment, c_double theHeightMultiplier) {
-    Pos2D baseChunkX16 = baseChunk * 16;
+bool WaterCaveGenerator::carveUnderwaterSegment(ChunkPrimer *chunkPrimer, const Pos2D currentChunk, RNG &rng,
+                                                const DoublePos3D &pos, c_float width, c_float height,
+                                                const DoublePos3D &origin, i8 &originOceanCache) const {
+    CarveBox box = getChunkBox(currentChunk, pos, width, height);
+    box.y1 = std::clamp(floorInt(pos.y + static_cast<double>(height)) + 1, 1, MAX_CARVE_HEIGHT);
+    box.y0 = std::clamp(floorInt(pos.y - static_cast<double>(height)) - 1, 1, box.y1);
 
-    float directionModifier = 0.0F;
-    float slopeModifier = 0.0F;
-    RNG rng;
-    rng.setSeed(static_cast<u64>(seedModifier));
+    c_auto posX = static_cast<float>(pos.x);
+    c_auto posY = static_cast<float>(pos.y);
+    c_auto posZ = static_cast<float>(pos.z);
+    c_int chunkX = currentChunk.x * 16;
+    c_int chunkZ = currentChunk.z * 16;
 
-    if (theMaxSegment <= 0) {
-        constexpr int rangeBoundary = CHUNK_RANGE * 16 - 16;
-        constexpr int randomRange = rangeBoundary / 4;
-        theMaxSegment = rangeBoundary - rng.nextInt(randomRange);
-    }
+    for (int x = box.x0; x < box.x1; ++x) {
+        c_float dx = (static_cast<float>(x + chunkX) + 0.5F - posX) / width;
+        for (int z = box.z0; z < box.z1; ++z) {
+            c_float dz = (static_cast<float>(z + chunkZ) + 0.5F - posZ) / width;
+            c_float distance = dx * dx + dz * dz;
+            if (!(distance < 1.0F)) continue;
 
-    bool isMainTunnel = false;
+            for (int y = std::min(box.y1, SEA_LEVEL_TOP) - 1; y >= box.y0; --y) {
+                c_float dy = (static_cast<float>(y) + 0.5F - posY) / height;
+                if (!(static_cast<double>(dy) > -0.7 && dy * dy + distance < 1.0F)) continue;
+                if (!canReplaceUnderwaterBlock(chunkPrimer->getBlockId(x, y, z))) continue;
 
-    if (theCurrentSegment == -1) {
-        theCurrentSegment = theMaxSegment / 2;
-        isMainTunnel = true;
-    }
+                if (originOceanCache < 0) {
+                    originOceanCache = isOceanAt(origin.x, origin.z) ? 1 : 0;
+                }
+                if (originOceanCache == 0) return false;
 
-    c_int splitPoint = rng.nextInt(theMaxSegment / 2) + theMaxSegment / 4;
-    const Pos2D startPos(static_cast<int>(start.x), static_cast<int>(start.z));
-    // DoublePos2D targetCenter = (baseChunk * 16 + 8).asType<double>();
-    float maxSegmentFDivPI = PI_FLOAT / static_cast<float>(theMaxSegment);
-    // c_double maxDistanceSq = (theTunnelWidth + 18.0F) * (theTunnelWidth + 18.0F);
-    c_bool isTunnelWide = rng.nextInt(6) == 0;
-
-    for (; theCurrentSegment < theMaxSegment; ++theCurrentSegment) {
-        c_double tunnelWidthScaled =
-                1.5 + static_cast<double>(MathHelper::sin(static_cast<float>(theCurrentSegment) * maxSegmentFDivPI) * theTunnelWidth);
-        c_double tunnelHeight = tunnelWidthScaled * theHeightMultiplier;
-
-        {
-            c_float directionCosine = MathHelper::cos(theTunnelSlope);
-            start.x += static_cast<double>(MathHelper::cos(theTunnelDirection) * directionCosine);
-            start.y += static_cast<double>(MathHelper::sin(theTunnelSlope));
-            start.z += static_cast<double>(MathHelper::sin(theTunnelDirection) * directionCosine);
-        }
-
-        if (isTunnelWide) {
-            theTunnelSlope = theTunnelSlope * 0.92F;
-        } else {
-            theTunnelSlope = theTunnelSlope * 0.7F;
-        }
-
-        theTunnelSlope = theTunnelSlope + slopeModifier * 0.1F;
-        theTunnelDirection += directionModifier * 0.1F;
-        slopeModifier = slopeModifier * 0.9F;
-        directionModifier = directionModifier * 0.75F;
-
-        c_float f1_1 = rng.nextFloat();
-        c_float f1_2 = rng.nextFloat();
-        c_float f1_3 = rng.nextFloat();
-        c_float f1 = rng.nextFloat();
-        c_float f2 = rng.nextFloat();
-        c_float f3 = rng.nextFloat();
-        slopeModifier = slopeModifier + (f1_1 - f1_2) * f1_3 * 2.0F;
-        directionModifier = directionModifier + (f1 - f2) * f3 * 4.0F;
-
-        if (!isMainTunnel && theCurrentSegment == splitPoint && theTunnelWidth > 1.0F && theMaxSegment > 0) {
-            float tunnelWidth1, tunnelWidth2;
-            i64 seed1, seed2;
-
-            if (lce::isXbox(m_g->getConsole())) {
-                tunnelWidth1 = rng.nextFloat();
-                seed1 = rng.nextLongI();
-                tunnelWidth2 = rng.nextFloat();
-                seed2 = rng.nextLongI();
-            } else {
-                seed1 = rng.nextLongI();
-                tunnelWidth1 = rng.nextFloat();
-                seed2 = rng.nextLongI();
-                tunnelWidth2 = rng.nextFloat();
-            }
-            addTunnel(worldIn, seed1, baseChunk, start, tunnelWidth1 * 0.5F + 0.5F, theTunnelDirection - HALF_PI_FLOAT,
-                      theTunnelSlope / 3.0F, theCurrentSegment, theMaxSegment, 1.0);
-
-            addTunnel(worldIn, seed2, baseChunk, start, tunnelWidth2 * 0.5F + 0.5F, theTunnelDirection + HALF_PI_FLOAT,
-                      theTunnelSlope / 3.0F, theCurrentSegment, theMaxSegment, 1.0);
-            return;
-        }
-
-        if (!isOceanic(m_world.getBiomeIdAt(startPos.x, startPos.z))) return;
-
-        if (!isMainTunnel && rng.nextInt(4) == 0) { continue; }
-        // DoublePos2D distance = start.asPos2D() - targetCenter;
-
-        // c_double segmentsRemaining = theMaxSegment - theCurrentSegment;
-
-        Pos3D min;
-        Pos3D max;
-
-        min.x = static_cast<int>(floor(start.x - tunnelWidthScaled)) - baseChunk.x * 16 - 1;
-        max.x = static_cast<int>(floor(start.x + tunnelWidthScaled)) - baseChunk.x * 16 + 1;
-        min.y = static_cast<int>(floor(start.y - tunnelHeight)) - 1;
-        max.y = static_cast<int>(floor(start.y + tunnelHeight)) + 1;
-        min.z = static_cast<int>(floor(start.z - tunnelWidthScaled)) - baseChunk.z * 16 - 1;
-        max.z = static_cast<int>(floor(start.z + tunnelWidthScaled)) - baseChunk.z * 16 + 1;
-
-        max.y = MathHelper::clamp(max.y, 1, 120);
-        min.y = MathHelper::clamp(min.y, 1, max.y);
-        if (max.y > 120) max.y = 120;
-
-        Pos3D pos;
-        DoublePos3D scale;
-
-        min += baseChunkX16;
-        max += baseChunkX16;
-        if (!m_genBounds.isVecInside(min) || !m_genBounds.isVecInside(max)) {
-            continue;
-        }
-        min -= baseChunkX16;
-        max -= baseChunkX16;
-
-        for (pos.x = min.x; pos.x < max.x; ++pos.x) {
-            scale.x = (static_cast<double>(pos.x + baseChunk.x * 16) + 0.5 - start.x) / tunnelWidthScaled;
-
-            for (pos.z = min.z; pos.z < max.z; ++pos.z) {
-                scale.z = (static_cast<double>(pos.z + baseChunk.z * 16) + 0.5 - start.z) / tunnelWidthScaled;
-
-                double scaleXZSq = scale.distanceSqXZ();
-
-                if (scaleXZSq >= 1.0) { continue; }
-
-                for (pos.y = max.y - 1; pos.y >= min.y; --pos.y) {
-                    scale.y = (static_cast<double>(pos.y) + 0.5 - start.y) / tunnelHeight;
-
-                    if (scale.y <= -0.7 || scaleXZSq + scale.y * scale.y >= 1.0 || pos.y >= 62) { continue; }
-
-                    Pos3D blockPos;
-                    blockPos = pos + baseChunk * 16;
-                    
-                    if (!canReplaceBlock(worldIn.getBlockId(blockPos))) { continue; }
-
-                    if (blockPos.y < 9) {
-                        worldIn.setBlockId(blockPos, lce::blocks::STILL_LAVA_ID);
-                    } else if (blockPos.y < 10) {
-                        if (rng.nextFloat() >= 0.25F) {
-                            worldIn.setBlockId(blockPos, lce::blocks::OBSIDIAN_ID);
-                        } else {
-                            worldIn.setBlockId(blockPos, lce::blocks::MAGMA_BLOCK_ID);
-                        }
-                    } else {
-                        bool placedWater = false;
-                        
-                        if (blockPos.x < 15) {
-                            if (worldIn.isAirBlock(blockPos.east())) {
-                                placedWater = true;
-                                worldIn.setBlockId(blockPos.east(),
-                                                        lce::blocks::FLOWING_WATER_ID);
-                            }
-                        }
-                        if (blockPos.x > 0) {
-                            if (worldIn.isAirBlock(blockPos.west())) {
-                                placedWater = true;
-                                worldIn.setBlockId(blockPos.west(),
-                                                        lce::blocks::FLOWING_WATER_ID);
-                            }
-                        }
-                        if (blockPos.z < 15) {
-                            if (worldIn.isAirBlock(blockPos.south())) {
-                                placedWater = true;
-                                worldIn.setBlockId(blockPos.south(),
-                                                        lce::blocks::FLOWING_WATER_ID);
-                            }
-                        }
-                        if (blockPos.z > 0) {
-                            if (worldIn.isAirBlock(blockPos.north())) {
-                                placedWater = true;
-                                worldIn.setBlockId(blockPos.north(), lce::blocks::FLOWING_WATER_ID);
-                            }
-                        }
-
-                        if (!placedWater) {
-                            worldIn.setBlockId(blockPos, lce::blocks::STILL_WATER_ID);
-                        }
-                    }
-                    // }
+                if (y == UNDERWATER_LAVA_LEVEL) {
+                    chunkPrimer->setBlockId(x, y, z, rng.nextFloat() < 0.25F ? MAGMA_BLOCK_ID : OBSIDIAN_ID);
+                } else if (y < UNDERWATER_LAVA_LEVEL) {
+                    chunkPrimer->setBlockId(x, y, z, STILL_LAVA_ID);
+                } else {
+                    floodBlock(chunkPrimer, x, y, z);
                 }
             }
         }
+    }
+    return true;
+}
 
-        if (isMainTunnel) { break; }
+
+void WaterCaveGenerator::carveTunnelLive(ChunkPrimer *chunkPrimer, const Pos2D currentChunk, RNG &rng,
+                                         const DoublePos3D &origin, DoublePos3D pos, c_float baseWidth,
+                                         float yaw, float pitch, float yawChange, float pitchChange,
+                                         c_int startSegment, c_int maxSegment, c_double heightScale,
+                                         c_int splitPoint, c_float pitchScale, c_bool isRoom,
+                                         i8 &originOceanCache) const {
+    c_float centerX = static_cast<float>(currentChunk.x * 16 + 8);
+    c_float centerZ = static_cast<float>(currentChunk.z * 16 + 8);
+    c_float limit = baseWidth + 2.0F + 16.0F;
+    c_float limitSq = limit * limit;
+
+    for (int i = startSegment; i < maxSegment; ++i) {
+        c_float width = realSin(static_cast<float>(i) * PI_FLOAT / static_cast<float>(maxSegment)) * baseWidth + 1.5F;
+        c_float height = width * static_cast<float>(heightScale);
+        c_float cosPitch = realCos(pitch);
+        pos.x += static_cast<double>(cosPitch * realCos(yaw));
+        pos.y += static_cast<double>(realSin(pitch));
+        pos.z += static_cast<double>(cosPitch * realSin(yaw));
+
+        float pitchTurn = rng.nextFloat();
+        pitchTurn -= rng.nextFloat();
+        pitchTurn = rng.nextFloat() * pitchTurn;
+        float yawTurn = rng.nextFloat();
+        yawTurn -= rng.nextFloat();
+        yawTurn = rng.nextFloat() * yawTurn;
+
+        pitch = pitch * pitchScale + pitchChange * 0.1F;
+        yaw += yawChange * 0.1F;
+        yawChange = yawChange * 0.75F + yawTurn * 4.0F;
+        pitchChange = pitchChange * 0.9F + (pitchTurn + pitchTurn);
+
+        if (!isRoom) {
+            if (baseWidth > 1.0F && i == splitPoint) {
+                float w1, w2;
+                i64 s1, s2;
+                if (lce::isXbox(m_g->getConsole())) {
+                    w1 = rng.nextFloat();
+                    s1 = rng.nextLongI();
+                    w2 = rng.nextFloat();
+                    s2 = rng.nextLongI();
+                } else {
+                    s1 = rng.nextLongI();
+                    w1 = rng.nextFloat();
+                    s2 = rng.nextLongI();
+                    w2 = rng.nextFloat();
+                }
+                const_cast<WaterCaveGenerator *>(this)->addTunnel(
+                    chunkPrimer, s1, currentChunk, pos, w1 * 0.5F + 0.5F,
+                    yaw - HALF_PI_FLOAT, pitch / 3.0F, i, maxSegment, 1.0);
+                const_cast<WaterCaveGenerator *>(this)->addTunnel(
+                    chunkPrimer, s2, currentChunk, pos, w2 * 0.5F + 0.5F,
+                    yaw + HALF_PI_FLOAT, pitch / 3.0F, i, maxSegment, 1.0);
+                return;
+            }
+            if (rng.nextInt(4) == 0) continue;
+        }
+
+        c_float dx = static_cast<float>(pos.x) - centerX;
+        c_float dz = static_cast<float>(pos.z) - centerZ;
+        c_float left = static_cast<float>(maxSegment - i);
+        if (limitSq < dx * dx + dz * dz - left * left) return;
+        if (!isNearChunk(currentChunk, pos.x, pos.z, width)) continue;
+        if (!carveUnderwaterSegment(chunkPrimer, currentChunk, rng, pos, width, height, origin, originOceanCache)) {
+            return;
+        }
+        if (isRoom) return;
     }
 }
 
-void WaterCaveGenerator::addRoom(World& worldIn, c_i64 seedModifier, const Pos2D baseChunk, const DoublePos3D& roomStart,
-                                 RNG& rng) {
-    addTunnel(worldIn, seedModifier, baseChunk, roomStart, 1.0F + rng.nextFloat() * 6.0F, 0.0F, 0.0F, -1, -1, 0.5);
-}
+
+// ---------------------------------------------------------------------------------------------------------------------
+//  Per-chunk carving (ChunkPrimer*)
+// ---------------------------------------------------------------------------------------------------------------------
 
 
-void WaterCaveGenerator::addFeature(World& worldIn, const Pos2D baseChunk, MU c_bool accurate) {
-    c_int tunnelCount = m_rng.nextInt(m_rng.nextInt(m_rng.nextInt(40) + 1) + 1);
+void WaterCaveGenerator::addFeature(ChunkPrimer *chunkPrimer, const Pos2D baseChunk, const Pos2D currentChunk,
+                                    MU c_bool accurate) {
+    int tunnelCount = m_rng.nextInt(40);
+    tunnelCount = m_rng.nextInt(tunnelCount + 1);
+    tunnelCount = m_rng.nextInt(tunnelCount + 1);
 
-    if EXPECT_TRUE (m_rng.nextInt(15) != 0) { return; }
+    if EXPECT_TRUE(m_rng.nextInt(15) != 0) { return; }
 
     for (int currentTunnel = 0; currentTunnel < tunnelCount; ++currentTunnel) {
-        auto tunnelStartZ = static_cast<double>(baseChunk.z * 16 + m_rng.nextInt(16));
-        auto tunnelStartY = static_cast<double>(m_rng.nextInt(m_rng.nextInt(120) + 8));
-        auto tunnelStartX = static_cast<double>(baseChunk.x * 16 + m_rng.nextInt(16));
-        int segmentCount = 1;
+        DoublePos3D pos; // Z, Y, X order for underwater caves
+        pos.z = static_cast<double>(baseChunk.z * 16 + m_rng.nextInt(16));
+        c_int maxY = m_rng.nextInt(120) + 8;
+        pos.y = static_cast<double>(m_rng.nextInt(maxY));
+        pos.x = static_cast<double>(baseChunk.x * 16 + m_rng.nextInt(16));
 
+        int segmentCount = 1;
         if (m_rng.nextInt(4) == 0) {
-            addRoom(worldIn, m_rng.nextLongI(), baseChunk, {tunnelStartX, tunnelStartY, tunnelStartZ}, m_rng);
-            segmentCount = m_rng.nextInt(4) + 1;
+            c_i64 roomSeed = m_rng.nextLongI();
+            addRoom(roomSeed, currentChunk, chunkPrimer, pos, m_rng);
+            segmentCount += m_rng.nextInt(4);
         }
 
         for (int currentSegment = 0; currentSegment < segmentCount; ++currentSegment) {
-            c_float yaw = m_rng.nextFloat() * (PI_FLOAT * 2.0F);
-            c_float pitch = (m_rng.nextFloat() - 0.5F) * 2.0F / 8.0F;
-            c_float tunnelLength = m_rng.nextFloat() * 2.0F + m_rng.nextFloat();
+            float yaw = m_rng.nextFloat() * PI_FLOAT;
+            yaw += yaw;
+            float pitch = m_rng.nextFloat() - 0.5F;
+            pitch = (pitch + pitch) * 0.125F;
+            float width = m_rng.nextFloat();
+            width += width;
+            width = m_rng.nextFloat() + width;
+            c_i64 seed = m_rng.nextLongI();
 
-            addTunnel(worldIn, m_rng.nextLongI(), baseChunk, {tunnelStartX, tunnelStartY, tunnelStartZ},
-                      tunnelLength, yaw, pitch, 0, 0, 1.0);
+            addTunnel(chunkPrimer, seed, currentChunk, pos, width, yaw, pitch, 0, 0, 1.0);
         }
     }
 }
 
 
-bool WaterCaveGenerator::canReplaceBlock(u16 blockAt) {
-    switch (blockAt) {
-        case lce::blocks::AIR_ID:
-        case lce::blocks::STONE_ID:
-        case lce::blocks::GRASS_ID:
-        case lce::blocks::DIRT_ID:
-        case lce::blocks::FLOWING_WATER_ID:
-        case lce::blocks::STILL_WATER_ID:
-        case lce::blocks::FLOWING_LAVA_ID:
-        case lce::blocks::STILL_LAVA_ID:
-        case lce::blocks::SAND_ID:
-        case lce::blocks::GRAVEL_ID:
-        case lce::blocks::SANDSTONE_ID:
-        case lce::blocks::OBSIDIAN_ID:
-        case lce::blocks::MYCELIUM_ID:
-        case lce::blocks::STAINED_HARDENED_CLAY_ID:
-        case lce::blocks::HARDENED_CLAY_ID:
-        case lce::blocks::RED_SANDSTONE_ID:
-            return true;
-        default:
-            return false;
-    }
+void WaterCaveGenerator::addRoom(c_i64 seedModifier, const Pos2D target, ChunkPrimer *chunkPrimer,
+                                 const DoublePos3D &roomStart, RNG &rng) {
+    c_float width = rng.nextFloat() * 6.0F + 1.0F;
+    addTunnel(chunkPrimer, seedModifier, target, roomStart, width, 0.0F, 0.0F, -1, 0, 0.5);
 }
 
 
-void WaterCaveGenerator::addTunnel(ChunkPrimer* chunkPrimer, c_i64 seedModifier, Pos2D chunk, DoublePos3D start,
+void WaterCaveGenerator::addTunnel(ChunkPrimer *chunkPrimer, c_i64 seedModifier, const Pos2D chunk, DoublePos3D start,
                                    c_float tunnelWidth, float tunnelDirection, float tunnelSlope,
                                    int currentTunnelSegment, int maxTunnelSegment, c_double tunnelHeightMultiplier) {
-
-
-    float directionModifier = 0.0F;
-    float slopeModifier = 0.0F;
     RNG rng;
     rng.setSeed(static_cast<u64>(seedModifier));
+    const DoublePos3D origin = start;
 
-    if (maxTunnelSegment <= 0) {
-        constexpr int rangeBoundary = CHUNK_RANGE * 16 - 16;
-        constexpr int randomRange = rangeBoundary / 4;
-        maxTunnelSegment = rangeBoundary - rng.nextInt(randomRange);
+    if (maxTunnelSegment < 1) {
+        constexpr int RANDOM_RANGE = MAX_TUNNEL_SEGMENTS / 4;
+        maxTunnelSegment = MAX_TUNNEL_SEGMENTS - rng.nextInt(RANDOM_RANGE);
     }
 
-    bool isMainTunnel = false;
-
+    bool isRoom = false;
     if (currentTunnelSegment == -1) {
         currentTunnelSegment = maxTunnelSegment / 2;
-        isMainTunnel = true;
+        isRoom = true;
     }
 
     c_int splitPoint = rng.nextInt(maxTunnelSegment / 2) + maxTunnelSegment / 4;
-    const Pos2D startPos(static_cast<int>(start.x), static_cast<int>(start.z));
-    DoublePos2D targetCenter = (chunk * 16 + 8).asType<double>();
-    float maxSegmentFDivPI = PI_FLOAT / static_cast<float>(maxTunnelSegment);
-    c_auto maxDistanceSq = static_cast<double>((tunnelWidth + 18.0F) * (tunnelWidth + 18.0F));
-    c_bool isTunnelWide = rng.nextInt(6) == 0;
+    c_float pitchScale = rng.nextInt(6) == 0 ? 0.92F : 0.7F;
 
-    for (; currentTunnelSegment < maxTunnelSegment; ++currentTunnelSegment) {
-        c_double tunnelWidthScaled =
-                1.5 + static_cast<double>(MathHelper::sin(static_cast<float>(currentTunnelSegment) * maxSegmentFDivPI) * tunnelWidth);
-        c_double tunnelHeight = tunnelWidthScaled * tunnelHeightMultiplier;
+    i8 originOceanCache = -1;
+    carveTunnelLive(chunkPrimer, chunk, rng, origin, start, tunnelWidth, tunnelDirection, tunnelSlope, 0.0F, 0.0F,
+                    currentTunnelSegment, maxTunnelSegment, tunnelHeightMultiplier, splitPoint, pitchScale, isRoom,
+                    originOceanCache);
+}
 
-        {
-            c_float directionCosine = MathHelper::cos(tunnelSlope);
-            start.x += static_cast<double>(MathHelper::cos(tunnelDirection) * directionCosine);
-            start.y += static_cast<double>(MathHelper::sin(tunnelSlope));
-            start.z += static_cast<double>(MathHelper::sin(tunnelDirection) * directionCosine);
-        }
 
-        if (isTunnelWide) {
-            tunnelSlope = tunnelSlope * 0.92F;
-        } else {
-            tunnelSlope = tunnelSlope * 0.7F;
-        }
+// ---------------------------------------------------------------------------------------------------------------------
+//  Batched multi-chunk carving (precomputed nominal trajectory + per-chunk exact replay with RNG-mutation fallback)
+// ---------------------------------------------------------------------------------------------------------------------
 
-        tunnelSlope = tunnelSlope + slopeModifier * 0.1F;
-        tunnelDirection += directionModifier * 0.1F;
-        slopeModifier = slopeModifier * 0.9F;
-        directionModifier = directionModifier * 0.75F;
 
-        c_float f1_1 = rng.nextFloat();
-        c_float f1_2 = rng.nextFloat();
-        c_float f1_3 = rng.nextFloat();
-        c_float f1 = rng.nextFloat();
-        c_float f2 = rng.nextFloat();
-        c_float f3 = rng.nextFloat();
-        slopeModifier = slopeModifier + (f1_1 - f1_2) * f1_3 * 2.0F;
-        directionModifier = directionModifier + (f1 - f2) * f3 * 4.0F;
+void WaterCaveGenerator::recordBranch(RecordedBranch &out, c_i64 seedModifier, DoublePos3D startPos, c_float width,
+                                      float yaw, float pitch, int startSegment, int maxSegment, c_double heightScale,
+                                      c_bool allowSplit, RecordedBranch *outBranches, bool &outHasBranches) const {
+    out.origin = startPos;
+    out.baseWidth = width;
+    out.heightScale = heightScale;
+    out.segCount = 0;
+    out.originOcean = -1;
+    out.bounds = {};
 
-        if (!isMainTunnel && currentTunnelSegment == splitPoint && tunnelWidth > 1.0F && maxTunnelSegment > 0) {
-            float tunnelWidth1, tunnelWidth2;
-            i64 seed1, seed2;
+    RNG rng;
+    rng.setSeed(static_cast<u64>(seedModifier));
 
-            if (lce::isXbox(m_g->getConsole())) {
-                tunnelWidth1 = rng.nextFloat();
-                seed1 = rng.nextLongI();
-                tunnelWidth2 = rng.nextFloat();
-                seed2 = rng.nextLongI();
-            } else {
-                seed1 = rng.nextLongI();
-                tunnelWidth1 = rng.nextFloat();
-                seed2 = rng.nextLongI();
-                tunnelWidth2 = rng.nextFloat();
+    if (maxSegment < 1) {
+        constexpr int RANDOM_RANGE = MAX_TUNNEL_SEGMENTS / 4;
+        maxSegment = MAX_TUNNEL_SEGMENTS - rng.nextInt(RANDOM_RANGE);
+    }
+    out.maxSegment = maxSegment;
+
+    out.isRoom = (startSegment == -1);
+    if (out.isRoom) {
+        startSegment = maxSegment / 2;
+    }
+
+    out.splitPoint = rng.nextInt(maxSegment / 2) + maxSegment / 4;
+    out.pitchScale = rng.nextInt(6) == 0 ? 0.92F : 0.7F;
+
+    float yawChange = 0.0F;
+    float pitchChange = 0.0F;
+
+    for (int i = startSegment; i < maxSegment; ++i) {
+        c_float segWidth = realSin(static_cast<float>(i) * PI_FLOAT / static_cast<float>(maxSegment)) * width + 1.5F;
+        c_float segHeight = segWidth * static_cast<float>(heightScale);
+        c_float cosPitch = realCos(pitch);
+        startPos.x += static_cast<double>(cosPitch * realCos(yaw));
+        startPos.y += static_cast<double>(realSin(pitch));
+        startPos.z += static_cast<double>(cosPitch * realSin(yaw));
+
+        float pitchTurn = rng.nextFloat();
+        pitchTurn -= rng.nextFloat();
+        pitchTurn = rng.nextFloat() * pitchTurn;
+        float yawTurn = rng.nextFloat();
+        yawTurn -= rng.nextFloat();
+        yawTurn = rng.nextFloat() * yawTurn;
+
+        pitch = pitch * out.pitchScale + pitchChange * 0.1F;
+        yaw += yawChange * 0.1F;
+        yawChange = yawChange * 0.75F + yawTurn * 4.0F;
+        pitchChange = pitchChange * 0.9F + (pitchTurn + pitchTurn);
+
+        if (!out.isRoom) {
+            if (width > 1.0F && i == out.splitPoint) {
+                if (allowSplit && outBranches != nullptr) {
+                    float w1, w2;
+                    i64 s1, s2;
+                    if (lce::isXbox(m_g->getConsole())) {
+                        w1 = rng.nextFloat();
+                        s1 = rng.nextLongI();
+                        w2 = rng.nextFloat();
+                        s2 = rng.nextLongI();
+                    } else {
+                        s1 = rng.nextLongI();
+                        w1 = rng.nextFloat();
+                        s2 = rng.nextLongI();
+                        w2 = rng.nextFloat();
+                    }
+                    bool dummy = false;
+                    recordBranch(outBranches[0], s1, startPos, w1 * 0.5F + 0.5F,
+                                 yaw - HALF_PI_FLOAT, pitch / 3.0F, i, maxSegment, 1.0, false, nullptr, dummy);
+                    recordBranch(outBranches[1], s2, startPos, w2 * 0.5F + 0.5F,
+                                 yaw + HALF_PI_FLOAT, pitch / 3.0F, i, maxSegment, 1.0, false, nullptr, dummy);
+                    outHasBranches = true;
+                }
+                return;
             }
-            addTunnel(chunkPrimer, seed1, chunk, start, tunnelWidth1 * 0.5F + 0.5F, tunnelDirection - HALF_PI_FLOAT,
-                      tunnelSlope / 3.0F, currentTunnelSegment, maxTunnelSegment, 1.0);
+            if (rng.nextInt(4) == 0) continue;
+        }
 
-            addTunnel(chunkPrimer, seed2, chunk, start, tunnelWidth2 * 0.5F + 0.5F, tunnelDirection + HALF_PI_FLOAT,
-                      tunnelSlope / 3.0F, currentTunnelSegment, maxTunnelSegment, 1.0);
+        out.segs[static_cast<size_t>(out.segCount++)] = {
+            startPos, segWidth, segHeight, yaw, pitch, yawChange, pitchChange, rng.getSeed(), i
+        };
+        out.bounds.includeNear(startPos.x, startPos.z, segWidth);
+    }
+}
+
+
+void WaterCaveGenerator::replayBranch(ChunkPrimer *chunkPrimer, const Pos2D currentChunk,
+                                      const RecordedBranch &branch) const {
+    c_float centerX = static_cast<float>(currentChunk.x * 16 + 8);
+    c_float centerZ = static_cast<float>(currentChunk.z * 16 + 8);
+    c_float limit = branch.baseWidth + 2.0F + 16.0F;
+    c_float limitSq = limit * limit;
+
+    for (int idx = 0; idx < branch.segCount; ++idx) {
+        const RecordedSegment &seg = branch.segs[static_cast<size_t>(idx)];
+        c_float dx = static_cast<float>(seg.pos.x) - centerX;
+        c_float dz = static_cast<float>(seg.pos.z) - centerZ;
+        c_float left = static_cast<float>(branch.maxSegment - seg.index);
+        if (limitSq < dx * dx + dz * dz - left * left) return;
+
+        if (!isNearChunk(currentChunk, seg.pos.x, seg.pos.z, seg.width)) continue;
+
+        RNG segRng = RNG::ConstructWithoutSetSeed(seg.rngSeedAfterStep);
+        if (!carveUnderwaterSegment(chunkPrimer, currentChunk, segRng, seg.pos, seg.width, seg.height,
+                                    branch.origin, branch.originOcean)) {
             return;
         }
+        if (branch.isRoom) return;
 
-        if (!isOceanic(m_world.getBiomeIdAt(startPos.x, startPos.z))) return;
-
-        if (!isMainTunnel && rng.nextInt(4) == 0) { continue; }
-        DoublePos2D distance = start.asPos2D() - targetCenter;
-
-        c_double segmentsRemaining = maxTunnelSegment - currentTunnelSegment;
-
-        if (distance.distanceSq() - segmentsRemaining * segmentsRemaining > maxDistanceSq) { return; }
-
-        if (start.x < targetCenter.x - 16.0 - static_cast<double>(tunnelWidth) * 2.0 ||
-            start.z < targetCenter.z - 16.0 - static_cast<double>(tunnelWidth) * 2.0 ||
-            start.x > targetCenter.x + 16.0 + static_cast<double>(tunnelWidth) * 2.0 ||
-            start.z > targetCenter.z + 16.0 + static_cast<double>(tunnelWidth) * 2.0) { continue; }
-
-        Pos3D min;
-        Pos3D max;
-
-        min.x = static_cast<int>(floor(start.x - tunnelWidthScaled)) - chunk.x * 16 - 1;
-        max.x = static_cast<int>(floor(start.x + tunnelWidthScaled)) - chunk.x * 16 + 1;
-        min.y = static_cast<int>(floor(start.y - tunnelHeight)) - 1;
-        max.y = static_cast<int>(floor(start.y + tunnelHeight)) + 1;
-        min.z = static_cast<int>(floor(start.z - tunnelWidthScaled)) - chunk.z * 16 - 1;
-        max.z = static_cast<int>(floor(start.z + tunnelWidthScaled)) - chunk.z * 16 + 1;
-
-        if (min.x < 0) min.x = 0;
-        if (max.x > 16) max.x = 16;
-        if (min.z < 0) min.z = 0;
-        if (max.z > 16) max.z = 16;
-
-        max.y = MathHelper::clamp(max.y, 1, 120);
-        min.y = MathHelper::clamp(min.y, 1, max.y);
-        if (max.y > 120) max.y = 120;
-
-        Pos3D pos;
-        DoublePos3D scale;
+        if (segRng.getSeed() != seg.rngSeedAfterStep) {
+            carveTunnelLive(chunkPrimer, currentChunk, segRng, branch.origin, seg.pos, branch.baseWidth,
+                            seg.yawAfter, seg.pitchAfter, seg.yawChangeAfter, seg.pitchChangeAfter,
+                            seg.index + 1, branch.maxSegment, branch.heightScale, branch.splitPoint,
+                            branch.pitchScale, branch.isRoom, branch.originOcean);
+            return;
+        }
+    }
+}
 
 
-        for (pos.x = min.x; pos.x < max.x; ++pos.x) {
-            scale.x = (static_cast<double>(pos.x + chunk.x * 16) + 0.5 - start.x) / tunnelWidthScaled;
+void WaterCaveGenerator::replayTunnel(const CarveChunkGrid &grid, const Pos2D baseChunk,
+                                      const RecordedTunnel &tunnel) const {
+    if (tunnel.subtreeBounds.isEmpty()) return;
 
-            for (pos.z = min.z; pos.z < max.z; ++pos.z) {
-                scale.z = (static_cast<double>(pos.z + chunk.z * 16) + 0.5 - start.z) / tunnelWidthScaled;
+    c_int minCx = std::max({grid.lower.x, baseChunk.x - CHUNK_RANGE, tunnel.subtreeBounds.minX});
+    c_int maxCx = std::min({grid.upper.x, baseChunk.x + CHUNK_RANGE, tunnel.subtreeBounds.maxX});
+    c_int minCz = std::max({grid.lower.z, baseChunk.z - CHUNK_RANGE, tunnel.subtreeBounds.minZ});
+    c_int maxCz = std::min({grid.upper.z, baseChunk.z + CHUNK_RANGE, tunnel.subtreeBounds.maxZ});
+    if (minCx > maxCx || minCz > maxCz) return;
 
-                double scaleXZSq = scale.distanceSqXZ();
+    const RecordedBranch &trunk = tunnel.trunk;
+    c_float limit = trunk.baseWidth + 2.0F + 16.0F;
+    c_float limitSq = limit * limit;
 
-                if (scaleXZSq >= 1.0) { continue; }
+    for (int cx = minCx; cx <= maxCx; ++cx) {
+        c_float centerX = static_cast<float>(cx * 16 + 8);
+        for (int cz = minCz; cz <= maxCz; ++cz) {
+            ChunkPrimer *chunkPrimer = grid.get(cx, cz);
+            if (chunkPrimer == nullptr) continue;
 
-                for (pos.y = max.y - 1; pos.y >= min.y; --pos.y) {
-                    scale.y = (static_cast<double>(pos.y) + 0.5 - start.y) / tunnelHeight;
+            const Pos2D currentChunk(cx, cz);
+            c_float centerZ = static_cast<float>(cz * 16 + 8);
+            bool finished = false;
 
-                    if (scale.y <= -0.7 || scaleXZSq + scale.y * scale.y >= 1.0 || pos.y >= 62) { continue; }
+            for (int idx = 0; idx < trunk.segCount; ++idx) {
+                const RecordedSegment &seg = trunk.segs[static_cast<size_t>(idx)];
+                c_float dx = static_cast<float>(seg.pos.x) - centerX;
+                c_float dz = static_cast<float>(seg.pos.z) - centerZ;
+                c_float left = static_cast<float>(trunk.maxSegment - seg.index);
+                if (limitSq < dx * dx + dz * dz - left * left) {
+                    finished = true;
+                    break;
+                }
 
-                    Pos3D blockPos;
-                    blockPos = pos;
-                    
-                    if (!canReplaceBlock(chunkPrimer->getBlockId(blockPos))) { continue; }
+                if (!isNearChunk(currentChunk, seg.pos.x, seg.pos.z, seg.width)) continue;
 
-                    if (blockPos.y < 9) {
-                        chunkPrimer->setBlockId(blockPos, lce::blocks::STILL_LAVA_ID);
-                    } else if (blockPos.y < 10) {
-                        if (rng.nextFloat() >= 0.25F) {
-                            chunkPrimer->setBlockId(blockPos, lce::blocks::OBSIDIAN_ID);
-                        } else {
-                            chunkPrimer->setBlockId(blockPos, lce::blocks::MAGMA_BLOCK_ID);
-                        }
-                    } else {
-                        bool placedWater = false;
-                        
-                        if (blockPos.x < 15) {
-                            if (chunkPrimer->isAirBlock(blockPos.east())) {
-                                placedWater = true;
-                                chunkPrimer->setBlockId(blockPos.east(),
-                                                        lce::blocks::FLOWING_WATER_ID);
-                            }
-                        }
-                        if (blockPos.x > 0) {
-                            if (chunkPrimer->isAirBlock(blockPos.west())) {
-                                placedWater = true;
-                                chunkPrimer->setBlockId(blockPos.west(),
-                                                        lce::blocks::FLOWING_WATER_ID);
-                            }
-                        }
-                        if (blockPos.z < 15) {
-                            if (chunkPrimer->isAirBlock(blockPos.south())) {
-                                placedWater = true;
-                                chunkPrimer->setBlockId(blockPos.south(),
-                                                        lce::blocks::FLOWING_WATER_ID);
-                            }
-                        }
-                        if (blockPos.z > 0) {
-                            if (chunkPrimer->isAirBlock(blockPos.north())) {
-                                placedWater = true;
-                                chunkPrimer->setBlockId(blockPos.north(), lce::blocks::FLOWING_WATER_ID);
-                            }
-                        }
+                RNG segRng = RNG::ConstructWithoutSetSeed(seg.rngSeedAfterStep);
+                if (!carveUnderwaterSegment(chunkPrimer, currentChunk, segRng, seg.pos, seg.width, seg.height,
+                                            trunk.origin, trunk.originOcean)) {
+                    finished = true;
+                    break;
+                }
+                if (trunk.isRoom) {
+                    finished = true;
+                    break;
+                }
 
-                        if (!placedWater) {
-                            chunkPrimer->setBlockId(blockPos.x, blockPos.y, blockPos.z,
-                                                    lce::blocks::STILL_WATER_ID);
-                        }
-                    }
-                    // }
+                if (segRng.getSeed() != seg.rngSeedAfterStep) {
+                    carveTunnelLive(chunkPrimer, currentChunk, segRng, trunk.origin, seg.pos, trunk.baseWidth,
+                                    seg.yawAfter, seg.pitchAfter, seg.yawChangeAfter, seg.pitchChangeAfter,
+                                    seg.index + 1, trunk.maxSegment, trunk.heightScale, trunk.splitPoint,
+                                    trunk.pitchScale, trunk.isRoom, trunk.originOcean);
+                    finished = true;
+                    break;
+                }
+            }
+
+            if (!finished && tunnel.hasBranches) {
+                if (tunnel.branches[0].bounds.contains(cx, cz)) {
+                    replayBranch(chunkPrimer, currentChunk, tunnel.branches[0]);
+                }
+                if (tunnel.branches[1].bounds.contains(cx, cz)) {
+                    replayBranch(chunkPrimer, currentChunk, tunnel.branches[1]);
                 }
             }
         }
-
-        if (isMainTunnel) { break; }
     }
 }
 
-void WaterCaveGenerator::addRoom(i64 seedModifier, Pos2D target, ChunkPrimer* chunkPrimer, const DoublePos3D& roomStart,
-                                 RNG& rng) {
-    addTunnel(chunkPrimer, seedModifier, target, roomStart, 1.0F + rng.nextFloat() * 6.0F, 0.0F, 0.0F, -1, -1, 0.5);
-}
 
+void WaterCaveGenerator::addFeature(const CarveChunkGrid &grid, const Pos2D baseChunk, MU c_bool accurate) {
+    if (grid.isEmpty()) return;
 
-void WaterCaveGenerator::addFeature(ChunkPrimer* chunkPrimer, const Pos2D baseChunk, const Pos2D currentChunk, MU c_bool accurate) {
-    c_int tunnelCount = m_rng.nextInt(m_rng.nextInt(m_rng.nextInt(40) + 1) + 1);
+    int tunnelCount = m_rng.nextInt(40);
+    tunnelCount = m_rng.nextInt(tunnelCount + 1);
+    tunnelCount = m_rng.nextInt(tunnelCount + 1);
 
-    if EXPECT_TRUE (m_rng.nextInt(15) != 0) { return; }
+    if EXPECT_TRUE(m_rng.nextInt(15) != 0) { return; }
+
+    RecordedTunnel recorded;
 
     for (int currentTunnel = 0; currentTunnel < tunnelCount; ++currentTunnel) {
-        auto tunnelStartZ = static_cast<double>(baseChunk.z * 16 + m_rng.nextInt(16));
-        auto tunnelStartY = static_cast<double>(m_rng.nextInt(m_rng.nextInt(120) + 8));
-        auto tunnelStartX = static_cast<double>(baseChunk.x * 16 + m_rng.nextInt(16));
-        int segmentCount = 1;
+        DoublePos3D pos; // Z, Y, X order
+        pos.z = static_cast<double>(baseChunk.z * 16 + m_rng.nextInt(16));
+        c_int maxY = m_rng.nextInt(120) + 8;
+        pos.y = static_cast<double>(m_rng.nextInt(maxY));
+        pos.x = static_cast<double>(baseChunk.x * 16 + m_rng.nextInt(16));
 
+        c_bool startIsOcean = isOceanAt(pos.x, pos.z);
+
+        int segmentCount = 1;
         if (m_rng.nextInt(4) == 0) {
-            addRoom(m_rng.nextLongI(), currentChunk, chunkPrimer, {tunnelStartX, tunnelStartY, tunnelStartZ}, m_rng);
-            segmentCount = m_rng.nextInt(4) + 1;
+            c_i64 roomSeed = m_rng.nextLongI();
+            c_float roomWidth = m_rng.nextFloat() * 6.0F + 1.0F;
+            if (startIsOcean) {
+                recorded.hasBranches = false;
+                recordBranch(recorded.trunk, roomSeed, pos, roomWidth, 0.0F, 0.0F, -1, 0, 0.5,
+                             false, nullptr, recorded.hasBranches);
+                recorded.trunk.originOcean = 1;
+                recorded.subtreeBounds = recorded.trunk.bounds;
+                replayTunnel(grid, baseChunk, recorded);
+            }
+            segmentCount += m_rng.nextInt(4);
         }
 
         for (int currentSegment = 0; currentSegment < segmentCount; ++currentSegment) {
-            c_float yaw = m_rng.nextFloat() * (PI_FLOAT * 2.0F);
-            c_float pitch = (m_rng.nextFloat() - 0.5F) * 2.0F / 8.0F;
-            c_float tunnelLength = m_rng.nextFloat() * 2.0F + m_rng.nextFloat();
+            float yaw = m_rng.nextFloat() * PI_FLOAT;
+            yaw += yaw;
+            float pitch = m_rng.nextFloat() - 0.5F;
+            pitch = (pitch + pitch) * 0.125F;
+            float width = m_rng.nextFloat();
+            width += width;
+            width = m_rng.nextFloat() + width;
+            c_i64 seed = m_rng.nextLongI();
 
-            addTunnel(chunkPrimer, m_rng.nextLongI(), currentChunk, {tunnelStartX, tunnelStartY, tunnelStartZ},
-                      tunnelLength, yaw, pitch, 0, 0, 1.0);
+            // Non-ocean unsplit tunnels can never carve any block
+            if (!startIsOcean && width <= 1.0F) continue;
+
+            recorded.hasBranches = false;
+            recordBranch(recorded.trunk, seed, pos, width, yaw, pitch, 0, 0, 1.0,
+                         true, recorded.branches.data(), recorded.hasBranches);
+            recorded.trunk.originOcean = startIsOcean ? 1 : 0;
+
+            if (!startIsOcean) {
+                if (!recorded.hasBranches) continue;
+                // Both branches share the same split origin; if it's not oceanic, nothing can carve.
+                c_bool branchIsOcean = isOceanAt(recorded.branches[0].origin.x, recorded.branches[0].origin.z);
+                if (!branchIsOcean) continue;
+                recorded.branches[0].originOcean = 1;
+                recorded.branches[1].originOcean = 1;
+            }
+
+            recorded.subtreeBounds = recorded.trunk.bounds;
+            if (recorded.hasBranches) {
+                recorded.subtreeBounds.merge(recorded.branches[0].bounds);
+                recorded.subtreeBounds.merge(recorded.branches[1].bounds);
+            }
+            replayTunnel(grid, baseChunk, recorded);
         }
     }
+}
+
+
+void WaterCaveGenerator::addFeature(World &worldIn, const Pos2D baseChunk, c_bool accurate) {
+    Pos2D lower(m_genBounds.m_minX >> 4, m_genBounds.m_minZ >> 4);
+    Pos2D upper(m_genBounds.m_maxX >> 4, m_genBounds.m_maxZ >> 4);
+    lower.x = std::max(lower.x, baseChunk.x - CHUNK_RANGE);
+    lower.z = std::max(lower.z, baseChunk.z - CHUNK_RANGE);
+    upper.x = std::min(upper.x, baseChunk.x + CHUNK_RANGE);
+    upper.z = std::min(upper.z, baseChunk.z + CHUNK_RANGE);
+    if (lower.x > upper.x || lower.z > upper.z) return;
+
+    const CarveChunkGrid grid(worldIn, lower, upper);
+    addFeature(grid, baseChunk, accurate);
 }

@@ -56,42 +56,37 @@ namespace Chunk {
 
         chunkPrimer->isModifying.store(true);
 
-        if (world.getGenerator()->getLCEVersion() != LCEVERSION::AQUATIC &&
+        c_auto version = world.getGenerator()->getLCEVersion();
+        c_bool hasWaterCaves = (version == LCEVERSION::AQUATIC || version == LCEVERSION::PILLAGE);
+
+        if (!hasWaterCaves &&
             (chunkPrimer->stage == Stage::STAGE_TERRAIN ||
             chunkPrimer->stage == Stage::STAGE_WATER_CAVES || 
             chunkPrimer->stage == Stage::STAGE_WATER_RAVINES)) {
             chunkPrimer->stage = Stage::STAGE_CAVES;
         }
         
-        const Pos2D seedMultiplierWaterCaves = AbstractWaterCaveGen::getSeedMultiplier(world.getGenerator());
         if (chunkPrimer->stage == Stage::STAGE_WATER_CAVES) {
             chunkPrimer->stage = Stage::STAGE_WATER_RAVINES;
             WaterCaveGenerator waterCaveGenerator(world);
-            waterCaveGenerator.setupRNG(seedMultiplierWaterCaves, chunkPos);
             waterCaveGenerator.generateUnderwater(chunkPrimer, chunkPos, accurate);
         }
-        
 
         if (chunkPrimer->stage == Stage::STAGE_WATER_RAVINES) {
             chunkPrimer->stage = Stage::STAGE_CAVES;
             WaterRavineGenerator waterRavineGenerator(world);
-            waterRavineGenerator.setupRNG(seedMultiplierWaterCaves, chunkPos);
             waterRavineGenerator.generateUnderwater(chunkPrimer, chunkPos, accurate);
         }
         
-        const Pos2DTemplate<i64> seedMultiplierCaves = AbstractMapGen::getSeedMultiplier(world.getGenerator());
         if (chunkPrimer->stage == Stage::STAGE_CAVES) {
             chunkPrimer->stage = Stage::STAGE_RAVINES;
             CaveGenerator caveGenerator(world);
-            caveGenerator.setupRNG(seedMultiplierCaves, chunkPos);
             caveGenerator.generate(chunkPrimer, chunkPos, accurate);
         }
-        
         
         if (chunkPrimer->stage == Stage::STAGE_RAVINES) {
             chunkPrimer->stage = Stage::STAGE_STRUCTURE;
             RavineGenerator ravineGenerator(world);
-            ravineGenerator.setupRNG(seedMultiplierCaves, chunkPos);
             ravineGenerator.generate(chunkPrimer, chunkPos, accurate);
         }
         chunkPrimer->isModifying.store(false);

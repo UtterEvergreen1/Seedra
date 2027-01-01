@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include "AbstractMapGen.hpp"
 
 /**
@@ -31,30 +33,17 @@ public:
     MU static Pos2DVec_t getStartingChunks(const Generator *g, Pos2D lower, Pos2D upper);
 
     /**
+     * @brief Carves a ravine from a starting chunk across all chunks in the grid using a precomputed trajectory.
+     */
+    void addFeature(const CarveChunkGrid &grid, Pos2D baseChunk, bool accurate);
+
+    /**
      * @brief Adds a ravine feature to the world.
      * @param worldIn Reference to the World object.
      * @param baseChunk The base chunk position.
      * @param accurate Whether to use accurate generation.
      */
     void addFeature(World &worldIn, Pos2D baseChunk, bool accurate) override;
-
-    /**
-     * @brief Adds a tunnel to the world as part of the ravine generation.
-     * @param worldIn Reference to the World object.
-     * @param randomSeed The random seed for tunnel generation.
-     * @param baseChunk The base chunk position.
-     * @param tunnel The starting position of the tunnel.
-     * @param angle The angle of the tunnel.
-     * @param slope The slope of the tunnel.
-     * @param curvature The curvature of the tunnel.
-     * @param theStartSegment The starting segment of the tunnel.
-     * @param theEndSegment The ending segment of the tunnel.
-     * @param theWidthMultiplier The width multiplier for the tunnel.
-     * @param accurate Whether to use accurate generation.
-     */
-    void addTunnel(World &worldIn, i64 randomSeed, Pos2D baseChunk, DoublePos3D tunnel, float angle,
-                   float slope, float curvature, int theStartSegment, int theEndSegment, double theWidthMultiplier,
-                   bool accurate);
 
     /**
      * @brief Adds a ravine feature to a chunk.
@@ -67,35 +56,25 @@ public:
 
     /**
      * @brief Adds a tunnel to a chunk as part of the ravine generation.
-     * @param chunkPrimer Pointer to the ChunkPrimer object.
-     * @param randomSeed The random seed for tunnel generation.
-     * @param currentChunk The current chunk position.
-     * @param tunnel The starting position of the tunnel.
-     * @param angle The angle of the tunnel.
-     * @param slope The slope of the tunnel.
-     * @param curvature The curvature of the tunnel.
-     * @param theStartSegment The starting segment of the tunnel.
-     * @param theEndSegment The ending segment of the tunnel.
-     * @param theWidthMultiplier The width multiplier for the tunnel.
-     * @param accurate Whether to use accurate generation.
      */
     void addTunnel(ChunkPrimer *chunkPrimer, i64 randomSeed, Pos2D currentChunk, DoublePos3D tunnel, float angle,
                    float slope, float curvature, int theStartSegment, int theEndSegment, double theWidthMultiplier,
                    bool accurate);
 
 private:
-    /**
-     * @brief A vector of random float values used for ravine generation.
-     */
-    std::vector<float> rs = std::vector(128, 0.0F);
+    using RavineShape = std::array<float, 128>;
 
-    /**
-     * @brief Determines the top block at a given position.
-     * @param x The X-coordinate.
-     * @param z The Z-coordinate.
-     * @return The top block as an unsigned char.
-     */
-    ND unsigned char topBlock(int x, int z) const;
+    struct RecordedSegment {
+        DoublePos3D pos;
+        double width;
+        double height;
+        int index;
+    };
+
+    static RavineShape makeRavineShape(RNG &rng);
+
+    void carveSegment(ChunkPrimer *chunkPrimer, Pos2D currentChunk, const DoublePos3D &pos,
+                      double width, double height, const RavineShape &shape) const;
 
     /**
      * @brief Checks if a block can be replaced during ravine generation.
