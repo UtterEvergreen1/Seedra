@@ -1,0 +1,38 @@
+Stronghold positions of PS4 1.95: seeds to check in the game
+
+World: PS4 1.95, Classic size, Generate Structures on, and the biome scale written above each table.
+Go to the portal room coordinates (creative is the fastest). x and z are the middle of the room,
+y is its floor to its ceiling.
+
+"before" is where Seedra put the portal room without this change. "same" rows did not change and are
+there as a comparison.
+
+The positions of all seeds below were also compared with the PS4 1.95 game code: 18 of 18 are the same.
+Nobody has looked at them on a console yet. Please write it down here if you do.
+
+Small biomes
+  seed    portal room x, z      y           before x, z          checked in game
+  1       -14, 19               6 to 13     105, 76             
+  9       -31, -84              29 to 36    41, -115            
+  44      -116, -63             29 to 36    -75, -24            
+  67      10, -43               41 to 48    -19, -110           
+  102     -50, -25              33 to 40    -89, -79            
+  3       -79, 24               27 to 34    same                
+
+Medium biomes
+  seed    portal room x, z      y           before x, z          checked in game
+  26      26, 161               41 to 48    -117, -25           
+  89      106, 154              44 to 51    106, -198           
+  99      196, 40               35 to 42    140, -52            
+  102     -50, -25              33 to 40    -37, -18            
+  146     40, 26                16 to 23    -15, 38             
+  2       91, 14                21 to 28    same                
+
+Large biomes
+  seed    portal room x, z      y           before x, z          checked in game
+  5       -127, 148             5 to 12     -12, -173           
+  8       -15, 191              36 to 43    -5, -264            
+  26      271, 163              29 to 36    -7, -74             
+  56      22, 178               29 to 36    96, -210            
+  57      31, 116               38 to 45    24, -97             
+  2       31, -33               31 to 38    same                

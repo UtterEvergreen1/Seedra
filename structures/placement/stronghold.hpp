@@ -30,6 +30,11 @@ namespace Placement {
                 biome_t::mega_taiga_hills, biome_t::extreme_hills_plus_trees, biome_t::savanna,
                 biome_t::savanna_plateau, biome_t::mesa, biome_t::mesa_plateau_stone, biome_t::mesa_plateau>();
 
+        /// Mutated biomes (id >= 128) valid for Stronghold placement in LCEVERSION::PILLAGE.
+        static constexpr uint64_t stronghold_mutated_biomes_pillage
+                = (1ULL << (static_cast<int>(biome_t::bamboo_jungle) - 128))
+                | (1ULL << (static_cast<int>(biome_t::bamboo_jungle_hills) - 128));
+
         /**
          * @brief Flag indicating whether to use far Stronghold placement logic.
          *
