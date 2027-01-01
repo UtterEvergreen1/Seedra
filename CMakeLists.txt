@@ -72,7 +72,10 @@ elseif(APPLE)
     set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -std=c++23")
     set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -std=c++23")
 
-    if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
+    if(EMSCRIPTEN)
+        # WASM
+        set(SEEDRA_COMPILE_OPTIONS "")
+    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
         # Intel Macs: enable AVX/SSE
         set(SEEDRA_COMPILE_OPTIONS "-mavx2;-msse4.1")
     elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64")
@@ -95,7 +98,14 @@ else()
     set(CMAKE_C_FLAGS_RELWITHDEBINFO   "-O2 -g -fno-omit-frame-pointer -fno-optimize-sibling-calls")
     set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O2 -g -fno-omit-frame-pointer -fno-optimize-sibling-calls")
 
-    set(SEEDRA_COMPILE_OPTIONS "-mavx2;-msse4.1")
+    if(EMSCRIPTEN)
+        set(SEEDRA_COMPILE_OPTIONS "")
+    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
+        set(SEEDRA_COMPILE_OPTIONS "")
+    else()
+        set(SEEDRA_COMPILE_OPTIONS "-mavx2;-msse4.1")
+    endif()
+
 endif()
 
 
@@ -146,7 +156,7 @@ function(add_cli NAME SRC)
 
 
     target_include_directories(${NAME} PRIVATE ${LCE_INCLUDE_DIR})
-    target_compile_options(${NAME} PRIVATE ${LCE_COMPILE_OPTIONS} ${SEEDRA_COMPILE_OPTIONS} -Wno-c++98-compat -Wno-c++98-compat-pedantic)
+    target_compile_options(${NAME} PRIVATE ${LCE_COMPILE_OPTIONS} ${SEEDRA_COMPILE_OPTIONS} -fexceptions -Wno-c++98-compat -Wno-c++98-compat-pedantic)
     target_compile_definitions(${NAME} PRIVATE ${LCE_COMPILE_DEFINITIONS})
     set_target_properties(${NAME} PROPERTIES
             PDB_OUTPUT_DIRECTORY "${CMAKE_PDB_OUTPUT_DIRECTORY_RELWITHDEBINFO}"
@@ -169,8 +179,15 @@ endfunction()
 
 
 # (Optional) If you want a standalone Seedra exe for testing:
-unset(LC_BUILD_EXECUTABLE CACHE)
-option(LC_BUILD_EXECUTABLE "Build Seedra standalone executable" ON)
+
+if(NOT DEFINED LC_BUILD_EXECUTABLE)
+    if(EMSCRIPTEN)
+        set(LC_BUILD_EXECUTABLE OFF CACHE BOOL "Build Seedra standalone executables" FORCE)
+    else()
+        option(LC_BUILD_EXECUTABLE "Build Seedra standalone executables" ON)
+    endif()
+endif()
+
 if(LC_BUILD_EXECUTABLE)
 
     add_cli(EXE_GenCreateWorld "tests/gen_chunk.cpp")
@@ -198,14 +215,45 @@ if(LC_BUILD_EXECUTABLE)
     add_cli(EXE_NoiseProfiler "tests/noiseProfiler.cpp")
     add_cli(EXE_DrawSurfaceNoise "tests/surface_noise_visualizer.cpp")
     add_cli(EXE_StructureReader "tests/structureReader.cpp")
-    add_cli(EXE_GodDungeon "tests/find_god_dungeon.cpp")
+#    add_cli(EXE_GodDungeon "tests/find_god_dungeon.cpp")
     add_cli(EXE_ReverseGodDungeon "tests/reverse_god_dungeon.cpp")
     add_cli(EXE_ValidateReversedSeeds "tests/validate_reversed_seeds.cpp")
     add_cli(EXE_ValidateWorldSeeds "tests/validate_world_seeds.cpp")
     add_cli(EXE_CheckChestAdjacency "tests/check_chest_adjacency.cpp")
+    add_cli(EXE_FindBookWeightSeeds "tests/find_book_weight_seeds.cpp")
+    add_cli(EXE_SimpleDungeonChests "tests/print_simple_dungeon_chests.cpp")
+
+    # ── Unit Tests (doctest) ──────────────────────────────────────────
+    enable_testing()
+    add_executable(EXE_UnitTests
+        unit_tests/test_main.cpp
+        unit_tests/test_rng.cpp
+        unit_tests/test_math_helper.cpp
+        unit_tests/test_fixed_vector.cpp
+        unit_tests/test_string_hash.cpp
+        unit_tests/test_bounding_box.cpp
+        unit_tests/test_pos.cpp
+        unit_tests/test_range.cpp
+        unit_tests/test_mem_pool.cpp
+        unit_tests/test_rotation_mirror.cpp
+        unit_tests/test_piece_weight.cpp
+        unit_tests/test_loot.cpp
+        unit_tests/test_terrain.cpp
+        unit_tests/test_structures.cpp  # structure + stronghold placement tests
+    )
+    # All .cpp deps (generator, biomes, structures, loot, lce…) are provided by LIB_Seedra
+    target_link_libraries(EXE_UnitTests PRIVATE LIB_Seedra)
+    target_include_directories(EXE_UnitTests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}    # project root for "common/..." includes
+        ${LCE_INCLUDE_DIR}             # lce headers
+    )
+    target_compile_features(EXE_UnitTests PRIVATE cxx_std_23)
+    target_compile_options(EXE_UnitTests PRIVATE ${SEEDRA_COMPILE_OPTIONS} -Wno-c++98-compat -Wno-c++98-compat-pedantic)
+    target_compile_definitions(EXE_UnitTests PRIVATE ${LCE_COMPILE_DEFINITIONS})
+    add_test(NAME SeedraUnitTests COMMAND EXE_UnitTests)
 
     # CUDA executables (if CUDA is available)
-    if(CUDA_AVAILABLE)
+    if(CUDA_AVAILABLE AND BUILD_CUDA_EXECUTABLES)
         add_executable(EXE_GodDungeon_CUDA "tests/find_god_dungeon_cuda.cu")
         set_target_properties(EXE_GodDungeon_CUDA PROPERTIES
             CUDA_SEPARABLE_COMPILATION ON
