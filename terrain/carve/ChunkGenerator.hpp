@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ctime>
+#include <optional>
 #include <string>
 #include <vector>
 #include <chrono>
@@ -34,16 +35,17 @@ public:
 
     std::array<double, 25> depthRegion;     ///< Buffer for depth region values.
     std::array<double, 256> depthBuffer;     ///< Buffer for depth values.
-    std::array<double, 825> heightMap;       ///< Buffer for heightmap values.
-    std::array<double, 825> mainNoiseRegion; ///< Buffer for main noise region values.
-    std::array<double, 825> minLimitRegion;  ///< Buffer for minimum limit region values.
-    std::array<double, 825> maxLimitRegion;  ///< Buffer for maximum limit region values.
+    std::array<double, 425> heightMap;       ///< Buffer for heightmap values (5 * 17 * 5).
+    std::array<double, 425> mainNoiseRegion; ///< Buffer for main noise region values.
+    std::array<double, 425> minLimitRegion;  ///< Buffer for minimum limit region values.
+    std::array<double, 425> maxLimitRegion;  ///< Buffer for maximum limit region values.
 
     /**
      * @brief Constructs a ChunkGeneratorOverWorld object with the specified generator.
      * @param generator The generator used for biome and terrain generation.
+     * @param previousSeed Seed open before this world (affects PS4 1.95 icebergs and eroded badlands pillars; 0 after fresh launch).
      */
-    explicit ChunkGeneratorOverWorld(const Generator &generator);
+    explicit ChunkGeneratorOverWorld(const Generator &generator, i64 previousSeed = 0);
 
     ~ChunkGeneratorOverWorld(); ///< @brief Destructor for the ChunkGeneratorOverWorld class.
 
@@ -203,10 +205,45 @@ public:
     double getHeightFalloff(int blockX, int blockZ) const;
 
 private:
-    template<int YStride, int SubYCount, int SeaLevel>
+    struct PreviousSeedNoise {
+        NoiseGeneratorPerlin<4> main;
+        NoiseGeneratorPerlin<1> roof;
+    };
+
+    struct ClayBands {
+        /// 0xFF = hardened_clay (terracotta); otherwise stained_hardened_clay color meta.
+        std::array<u8, 64> colors{};
+        NoiseGeneratorPerlin<1> offset{};
+        bool initialized = false;
+    };
+
+    struct SurfaceSpec {
+        lce::BlockState top;
+        lce::BlockState filler;
+        lce::BlockState seaFloor;
+        int seaFloorDepth;
+        float temperature;
+    };
+
+    i64 m_previousSeed = 0;
+    std::optional<PreviousSeedNoise> m_customPrevNoise;
+    ClayBands m_clayBands{};
+
+    template<int SeaLevel>
     void setBlocksInChunkImpl(int chunkX, int chunkZ, ChunkPrimer *primer);
 
+    void generateHeightmapModern(int x, int y, int z);
+    void generateHeightmapBeta(int x, int y, int z);
+
+    void replaceBiomeBlocksModern(int chunkX, int chunkZ, ChunkPrimer *primer);
     void replaceBiomeBlocksBeta(int chunkX, int chunkZ, ChunkPrimer *primer);
 
-    void generateHeightmapBeta(int x, int y, int z);
+    const PreviousSeedNoise &getPreviousSeedNoise();
+    void ensureClayBands();
+    ND SurfaceSpec getSurfaceSpec(biome_t biome, int blockX, int blockZ, double noise) const;
+    void buildSurfaceColumn(ChunkPrimer *primer, int x, int z, const SurfaceSpec &surface, double noise);
+    void buildSwampWater(ChunkPrimer *primer, int x, int z, int blockX, int blockZ);
+    void buildIceberg(ChunkPrimer *primer, int blockX, int blockZ, double noise);
+    void buildBadlands(ChunkPrimer *primer, biome_t biome, int blockX, int blockZ, double noise);
+    ND static float getFrozenOceanTemperature(int blockX, int blockZ);
 };

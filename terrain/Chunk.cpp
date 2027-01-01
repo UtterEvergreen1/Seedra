@@ -31,16 +31,16 @@
 #include "terrain/biomes/beta_biomes.hpp"
 
 namespace Chunk {
-    void provideChunk(ChunkPrimer *chunkPrimer, const Generator &g, const Pos2D& chunkPos) {
-        ChunkGeneratorOverWorld chunk(g);
+    void provideChunk(ChunkPrimer *chunkPrimer, const Generator &g, const Pos2D& chunkPos, c_i64 previousSeed) {
+        ChunkGeneratorOverWorld chunk(g, previousSeed);
         chunkPrimer->isModifying.store(true);
         chunk.provideChunk(chunkPrimer, chunkPos);
         chunkPrimer->isModifying.store(false);
     }
 
-    ChunkPrimer* provideNewChunk(const Generator& g, const Pos2D& chunkPos) {
+    ChunkPrimer* provideNewChunk(const Generator& g, const Pos2D& chunkPos, c_i64 previousSeed) {
         auto* chunkPrimer = new ChunkPrimer();
-        provideChunk(chunkPrimer, g, chunkPos);
+        provideChunk(chunkPrimer, g, chunkPos, previousSeed);
         return chunkPrimer;
     }
 

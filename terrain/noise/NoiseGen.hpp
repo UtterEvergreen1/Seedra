@@ -159,14 +159,13 @@ public:
      * @tparam Lacunarity The lacunarity factor for scaling.
      */
     template<int Width, int Height, double XScale, double ZScale, double Persistence = 0.5, double Lacunarity = 2.0>
-    void getRegion(lce::CONSOLE console, std::array<double, Width * Height> &noiseValues, double xOffset, double zOffset) const {
+    void getRegion(MU lce::CONSOLE console, std::array<double, Width * Height> &noiseValues, double xOffset, double zOffset) const {
         memset(noiseValues.data(), 0, sizeof(noiseValues));
         double amplitude = 1.0, frequency = 1.0;
-        bool isWiiU = console == lce::CONSOLE::WIIU;
 
-        // Add noise from each level
+        // LCE PerlinSimplexNoise::getRegion divides scale by 1.5 and steps by frequency per octave
         for (int i = 0; i < Levels; ++i) {
-            c_double coordinateMultiplier = isWiiU ? (frequency / 1.5) : (frequency * amplitude);
+            c_double coordinateMultiplier = frequency / 1.5;
             noiseLevels[i].template add<Width, Height>(noiseValues, xOffset, zOffset,
                                XScale * coordinateMultiplier, ZScale * coordinateMultiplier, 0.55 / amplitude);
             frequency *= Lacunarity;

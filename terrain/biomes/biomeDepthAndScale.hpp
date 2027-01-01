@@ -87,8 +87,8 @@ static consteval Tables makeTables() {
     set(giant_spruce_taiga,               0.200, 0.200, 62);
     set(giant_spruce_taiga_hills,         0.200, 0.200, 62);
     set(modified_gravelly_mountains,      1.000, 0.500, 62);
-    set(shattered_savanna,                0.3625, 1.225, 62);
-    set(shattered_savanna_plateau,        1.050,  1.212, 62);
+    set(shattered_savanna,                0.3625, 1.225,  62);
+    set(shattered_savanna_plateau,        1.050,  1.2125, 62);
     set(eroded_badlands,                  0.100, 0.200,  0);
     set(modified_wooded_badlands_plateau, 0.450, 0.300,  0);
     set(modified_badlands_plateau,        0.450, 0.300,  0);

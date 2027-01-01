@@ -1100,3 +1100,114 @@ TEST_SUITE("Beta 1.6.6 (PISTONS) separation") {
     }
 }
 
+// ============================================================
+//  PS4 1.95 (LCEVERSION::PILLAGE) land, surface, and icebergs
+// ============================================================
+TEST_SUITE("Terrain_1_95") {
+
+    using Counts = std::map<std::pair<int, int>, int>;
+
+    static Counts countBlocksPillage(const i64 seed, const lce::BIOMESCALE scale, const Pos2D pos, const i64 previousSeed = 0) {
+        static bool registered = false;
+        if (!registered) {
+            Biome::registerBiomes();
+            registered = true;
+        }
+        const Generator g(lce::CONSOLE::PS4, LCEVERSION::PILLAGE, seed, lce::WORLDSIZE::CLASSIC, scale);
+        const std::unique_ptr<ChunkPrimer> chunk(Chunk::provideNewChunk(g, pos, previousSeed));
+
+        Counts counts;
+        for (int x = 0; x < 16; ++x)
+            for (int z = 0; z < 16; ++z)
+                for (int y = 0; y < 256; ++y) {
+                    const lce::BlockState block = chunk->getBlock(x, y, z);
+                    if (block.getID() != lce::blocks::AIR_ID) ++counts[{block.getID(), block.getDataTag()}];
+                }
+        return counts;
+    }
+
+    static int highestIceAround(const i64 seed, const lce::BIOMESCALE scale, const int bx, const int bz, const i64 previousSeed) {
+        static bool registered = false;
+        if (!registered) {
+            Biome::registerBiomes();
+            registered = true;
+        }
+        const Generator g(lce::CONSOLE::PS4, LCEVERSION::PILLAGE, seed, lce::WORLDSIZE::CLASSIC, scale);
+        std::map<std::pair<int, int>, std::unique_ptr<ChunkPrimer>> chunks;
+        int topY = 0;
+        for (int x = bx - 3; x <= bx + 3; ++x) {
+            for (int z = bz - 3; z <= bz + 3; ++z) {
+                const int cx = x >> 4, cz = z >> 4;
+                auto& ptr = chunks[{cx, cz}];
+                if (!ptr) ptr.reset(Chunk::provideNewChunk(g, {cx, cz}, previousSeed));
+                for (int y = 127; y > topY; --y) {
+                    const u16 id = ptr->getBlockId(x & 15, y, z & 15);
+                    if (id == lce::blocks::PACKED_ICE_ID || id == lce::blocks::SNOW_BLOCK_ID) {
+                        topY = y;
+                        break;
+                    }
+                }
+            }
+        }
+        return topY;
+    }
+
+    // The counts are from the PS4 1.95 game code (PR #28)
+    TEST_CASE("iceberg") {
+        using namespace lce::blocks;
+        const Counts expected = {{{STONE_ID, 0}, 7837}, {{BEDROCK_ID, 0}, 710}, {{STILL_WATER_ID, 0}, 6698},
+                                 {{GRAVEL_ID, 0}, 256}, {{PACKED_ICE_ID, 0}, 992}};
+        CHECK(countBlocksPillage(-7363658318171358612LL, lce::BIOMESCALE::LARGE, {4, -6}) == expected);
+    }
+
+    TEST_CASE("iceberg next to a chunk border") {
+        using namespace lce::blocks;
+        const Counts expected = {{{STONE_ID, 0}, 10515}, {{BEDROCK_ID, 0}, 706}, {{STILL_WATER_ID, 0}, 4006},
+                                 {{GRAVEL_ID, 0}, 256}, {{PACKED_ICE_ID, 0}, 965}};
+        CHECK(countBlocksPillage(4597LL, lce::BIOMESCALE::MEDIUM, {-10, 8}) == expected);
+    }
+
+    TEST_CASE("iceberg shape depends on previousSeed") {
+        CHECK(highestIceAround(361LL, lce::BIOMESCALE::SMALL, -135, -62, 0LL) == 91);
+        CHECK(highestIceAround(361LL, lce::BIOMESCALE::SMALL, -135, -62, 4597LL) == 69);
+        CHECK(highestIceAround(160LL, lce::BIOMESCALE::SMALL, -17, 129, 0LL) == 88);
+        CHECK(highestIceAround(160LL, lce::BIOMESCALE::SMALL, -17, 129, 4597LL) == 0);
+    }
+
+    TEST_CASE("badlands with pillars") {
+        using namespace lce::blocks;
+        const Counts expected = {{{STONE_ID, 0}, 14929}, {{BEDROCK_ID, 0}, 651},
+                                 {{STAINED_HARDENED_CLAY_ID, 0}, 199}, {{STAINED_HARDENED_CLAY_ID, 1}, 501},
+                                 {{STAINED_HARDENED_CLAY_ID, 8}, 261}, {{STAINED_HARDENED_CLAY_ID, 12}, 1044},
+                                 {{STAINED_HARDENED_CLAY_ID, 14}, 501}, {{HARDENED_CLAY_ID, 0}, 3055}};
+        CHECK(countBlocksPillage(-4187826136511599541LL, lce::BIOMESCALE::LARGE, {18, 0}) == expected);
+    }
+
+    TEST_CASE("sand on the floor of a lukewarm ocean") {
+        using namespace lce::blocks;
+        const Counts expected = {{{STONE_ID, 0}, 11168}, {{BEDROCK_ID, 0}, 635}, {{STILL_WATER_ID, 0}, 4069},
+                                 {{SAND_ID, 0}, 243}, {{GRAVEL_ID, 0}, 13}};
+        CHECK(countBlocksPillage(-4719853325449632674LL, lce::BIOMESCALE::LARGE, {13, 2}) == expected);
+    }
+
+    TEST_CASE("high mountains end below 128") {
+        using namespace lce::blocks;
+        const Counts expected = {{{STONE_ID, 0}, 23047}, {{GRASS_ID, 0}, 132}, {{DIRT_ID, 0}, 679},
+                                 {{DIRT_ID, 1}, 104}, {{BEDROCK_ID, 0}, 637}};
+        CHECK(countBlocksPillage(5470293735777771759LL, lce::BIOMESCALE::LARGE, {-9, 23}) == expected);
+    }
+
+    TEST_CASE("bamboo jungle hills are flat") {
+        using namespace lce::blocks;
+        const Counts expected = {{{STONE_ID, 0}, 15328}, {{GRASS_ID, 0}, 256}, {{DIRT_ID, 0}, 537}, {{BEDROCK_ID, 0}, 629}};
+        CHECK(countBlocksPillage(-329661855349431951LL, lce::BIOMESCALE::MEDIUM, {-11, 20}) == expected);
+    }
+
+    TEST_CASE("swamp water and lily pads") {
+        using namespace lce::blocks;
+        const Counts expected = {{{STONE_ID, 0}, 14595}, {{GRASS_ID, 0}, 69}, {{DIRT_ID, 0}, 638},
+                                 {{BEDROCK_ID, 0}, 639}, {{STILL_WATER_ID, 0}, 187}, {{LILY_PAD_ID, 0}, 13}};
+        CHECK(countBlocksPillage(-8178004526112471063LL, lce::BIOMESCALE::MEDIUM, {-7, -11}) == expected);
+    }
+}
+

@@ -746,6 +746,8 @@ template void NoiseGeneratorOctaves<8>::getRegion<double, 5, 33, 5, 8.55515, 4.2
 template void NoiseGeneratorOctaves<16>::getRegion<double, 5, 33, 5, 684.412, 684.412,  684.412>(const Generator *, std::array<double, 825> &, int, int, int) const;
 template void NoiseGeneratorOctaves<8>::getRegion<double, 5, 17, 5, 8.55515, 4.277575, 8.55515>(const Generator *, std::array<double, 425> &, int, int, int) const;
 template void NoiseGeneratorOctaves<16>::getRegion<double, 5, 17, 5, 684.412, 684.412,  684.412>(const Generator *, std::array<double, 425> &, int, int, int) const;
+template void NoiseGeneratorOctaves<8>::getRegion<double, 5, 17, 5, static_cast<double>(684.412F / 80.0F), static_cast<double>(684.412F / 160.0F), static_cast<double>(684.412F / 80.0F)>(const Generator *, std::array<double, 425> &, int, int, int) const;
+template void NoiseGeneratorOctaves<16>::getRegion<double, 5, 17, 5, static_cast<double>(684.412F), static_cast<double>(684.412F), static_cast<double>(684.412F)>(const Generator *, std::array<double, 425> &, int, int, int) const;
 
 // beta replaceBlocksForBiome: sand/gravel (f909_n) and stone (f908_o), all 4 octaves, 16x16.
 // beta mobSpawnerNoise.func_806_a (tree density): single 2D sample, octave-weighted.

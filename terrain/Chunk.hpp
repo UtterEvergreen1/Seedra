@@ -60,7 +60,7 @@ namespace Chunk {
      * @param g Reference to the Generator used for terrain generation.
      * @param chunkPos The position of the chunk to generate.
      */
-    MU extern void provideChunk(ChunkPrimer* chunkPrimer, const Generator &g, const Pos2D& chunkPos);
+    MU extern void provideChunk(ChunkPrimer* chunkPrimer, const Generator &g, const Pos2D& chunkPos, i64 previousSeed = 0);
 
     /**
      * @brief Creates and provides a new chunk.
@@ -70,9 +70,10 @@ namespace Chunk {
      *
      * @param g Reference to the Generator used for terrain generation.
      * @param chunkPos The position of the chunk to generate.
+     * @param previousSeed Seed open before this world (PS4 1.95 icebergs/eroded badlands; default 0).
      * @return A pointer to the newly created ChunkPrimer.
      */
-    MU extern ChunkPrimer *provideNewChunk(const Generator &g, const Pos2D& chunkPos);
+    MU extern ChunkPrimer *provideNewChunk(const Generator &g, const Pos2D& chunkPos, i64 previousSeed = 0);
 
     /**
      * @brief Populates a chunk with additional features.
