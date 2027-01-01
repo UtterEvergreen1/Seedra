@@ -25,7 +25,7 @@ namespace loot {
                                  LootItem<20, 1, 1, ENCHANTED_BOOK.getState(), enchant_random_book>,
                                  LootItem<20, 1, 1, GOLDEN_APPLE.getState()>,
                                  LootItem< 2, 1, 1, ENCHANTED_GOLDEN_APPLE.getState()>,
-                                 LootItem<15, 1, 1, AIR.getState()>>,
+                                 LootItem<15, 0, 0, AIR.getState()> /* nothing */>,
                     TableWrapper<4, 4,
                                  LootItem<10, 1, 8, BONE.getState()>,
                                  LootItem<10, 1, 8, GUNPOWDER.getState()>,

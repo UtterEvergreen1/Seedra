@@ -40,11 +40,14 @@ The following loot tables are pre-compiled and available for generating loot.
 | end_city_treasure           | ✔️            |
 | igloo                       | ❌             |
 | jungle_temple               | ✔️            |
+| jungle_temple_pillage       | ✔️            |
 | jungle_temple_dispenser     | ❌             |
 | nether_bridge               | ❌             |
+| pillager_outpost            | ✔️            |
 | simple_dungeon              | ❌             |
 | shipwreck_map               | ❌             |
 | shipwreck_supply            | ✔️            |
+| shipwreck_supply_pillage    | ✔️            |
 | shipwreck_treasure          | ❌             |
 | spawn_bonus_chest           | ❌             |
 | stronghold_corridor_elytra  | ✔️            |
@@ -53,7 +56,22 @@ The following loot tables are pre-compiled and available for generating loot.
 | stronghold_library          | ✔️            |
 | underwater_ruin_big         | ✔️            |
 | underwater_ruin_small       | ✔️            |
+| village_armorer             | ❌             |
+| village_butcher             | ❌             |
+| village_cartographer        | ❌             |
+| village_desert_house        | ❌             |
+| village_fletcher            | ❌             |
+| village_mason               | ❌             |
+| village_plains_house        | ❌             |
+| village_savanna_house       | ❌             |
+| village_shepherd            | ❌             |
+| village_snowy_house         | ❌             |
+| village_taiga_house         | ❌             |
+| village_tannery             | ❌             |
+| village_temple              | ❌             |
+| village_toolsmith           | ❌             |
 | village_two_room_house      | ❌             |
+| village_weaponsmith         | ❌             |
 | woodland_mansion            | ✔️            |
 
 Each loot table is defined as a `static constexpr` object using the common `LootWrapper` and `TableWrapper` templates. 

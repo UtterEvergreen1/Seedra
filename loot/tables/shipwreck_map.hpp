@@ -16,7 +16,7 @@ namespace loot {
 
                     TableWrapper<3, 3,
                                  LootItem< 1, 1, 1, COMPASS.getState()>,
-                                 LootItem< 1, 1, 1, MAP.getState()>,
+                                 LootItem< 1, 1, 1, EMPTY_MAP.getState()>,
                                  LootItem< 1, 1, 1, CLOCK.getState()>,
                                  LootItem<20, 1,10, PAPER.getState()>,
                                  LootItem<10, 1, 5, FEATHER.getState()>,

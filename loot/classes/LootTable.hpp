@@ -73,6 +73,13 @@ namespace loot {
      * The class provides functions to retrieve the total weight, maximum item count, and to generate loot
      * based on a random weight selection.
      */
+    template<typename Variant>
+    struct VariantHasEmptyItem : std::false_type {};
+
+    template<typename... Items>
+    struct VariantHasEmptyItem<std::variant<Items...>>
+        : std::bool_constant<((Items::k_MinRoll == 0) || ...)> {};
+
     template<i32 N, u8 MinRoll, u8 MaxRoll, typename LootItemVariant_t>
     class MU LootTable final {
         using weight_array_t = std::array<u16, N>;
@@ -91,6 +98,9 @@ namespace loot {
     public:
         /// The loot table type, computed from @c MinRoll and @c MaxRoll.
         MU static constexpr LootTableType k_TableType = setTableType<MinRoll, MaxRoll>();
+
+        /// True if any item in this table can roll a count of 0 ("nothing").
+        MU static constexpr bool k_HasEmptyItem = VariantHasEmptyItem<LootItemVariant_t>::value;
 
         /// The number of loot items in the table.
         MU static constexpr u8 k_Size = N;

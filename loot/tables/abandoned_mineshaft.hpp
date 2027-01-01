@@ -10,7 +10,7 @@ namespace loot {
 
     using namespace lce::items;
 
-    static constexpr auto abandoned_mineshaft =
+    MU static constexpr auto abandoned_mineshaft =
             LootWrapper<
                     27, false,
                     TableWrapper<1, 1,
@@ -19,7 +19,7 @@ namespace loot {
                                  LootItem<30, 1, 1, NAME_TAG.getState()>,
                                  LootItem<10, 1, 1, ENCHANTED_BOOK.getState(), enchant_random_book>,
                                  LootItem< 5, 1, 1, IRON_PICKAXE.getState()>,
-                                 LootItem< 5, 1, 1, AIR.getState()>
+                                 LootItem< 5, 0, 0, AIR.getState()> /* nothing */
                                  >,
                     TableWrapper<2, 4,
                                  LootItem<10, 1, 5, IRON_INGOT.getState()>,
