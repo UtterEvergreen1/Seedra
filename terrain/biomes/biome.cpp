@@ -1,4 +1,5 @@
 #include "biome.hpp"
+#include <mutex>
 #include "beta_biomes.hpp"
 #include "terrain/ChunkPrimer.hpp"
 #include "terrain/World.hpp"
@@ -113,6 +114,8 @@ BiomeDecorator *Biome::createBiomeDecorator() const {
 }
 
 void Biome::registerBiomes() {
+    static std::once_flag registered;
+    std::call_once(registered, []() {
     registerBiome(255, new BiomeNone());
 
     // beta 1.6.6's ten biomes.  Only top/filler/snow matter now that the surface pass is implemented
@@ -204,6 +207,7 @@ void Biome::registerBiomes() {
     registerBiome(165, new BiomeMesa(true, false, "Mesa Bryce", 0.1F, 0.2F, false, 2.0F, 0xA5997F49));
     registerBiome(166, new BiomeMesa(false, true, "Mutated Mesa Plateau Stone", 0.45F, 0.3F, false, 2.0F));
     registerBiome(167, new BiomeMesa(false, false, "Mutated Mesa Plateau", 0.45F, 0.3F, false, 2.0F));
+    });
 }
 
 BiomeNone::~BiomeNone() = default;

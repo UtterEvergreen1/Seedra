@@ -12,6 +12,7 @@
 
 
 class Biome;
+class ChunkPrimer;
 struct Layer;
 struct LayerStack;
 struct Range;
@@ -114,6 +115,13 @@ class Generator {
     static constexpr u64 SPAWN_BIOMES
             = makeBiomeBitmask<biome_t::forest, biome_t::plains, biome_t::taiga, biome_t::taiga_hills,
                                biome_t::wooded_hills, biome_t::jungle, biome_t::jungle_hills>();
+
+    /**
+     * @brief Mutated spawn biomes (id >= 128) added in LCEVERSION::PILLAGE: bamboo jungle and bamboo jungle hills.
+     */
+    static constexpr u64 PILLAGE_SPAWN_BIOMES_MUTATED
+            = (1ULL << (static_cast<int>(biome_t::bamboo_jungle) - 128))
+            | (1ULL << (static_cast<int>(biome_t::bamboo_jungle_hills) - 128));
 
     /**
      * @brief The world config containing settings for world generation.
@@ -491,7 +499,8 @@ public:
      * @param passes The number of passes to perform.
      * @return The position of the located biome.
      */
-    ND Pos2D locateBiome(i32 x, i32 z, i32 radius, u64 validBiomes, RNG &rng, i32 *passes) const;
+    ND Pos2D locateBiome(i32 x, i32 z, i32 radius, u64 validBiomes, RNG &rng, i32 *passes,
+                         u64 mutatedValidBiomes = 0) const;
 
     /**
      * @brief Locates a biome within a given range using a 2D position.
@@ -502,7 +511,8 @@ public:
      * @param passes The number of passes to perform.
      * @return The position of the located biome.
      */
-    ND Pos2D locateBiome(Pos2D pos, i32 radius, u64 validBiomes, RNG &rng, i32 *passes) const;
+    ND Pos2D locateBiome(Pos2D pos, i32 radius, u64 validBiomes, RNG &rng, i32 *passes,
+                         u64 mutatedValidBiomes = 0) const;
 
     /**
      * @brief Maps approximate height values for a given range.
@@ -526,9 +536,29 @@ public:
 
     /**
      * @brief Retrieves the spawn block position.
+     * @param accurate If false (default), uses fast approximate surface height for seed searching;
+     *                 if true, delegates to getAccurateSpawnBlock() which generates and carves chunks.
      * @return The spawn block position.
      */
-    ND Pos2D getSpawnBlock() const;
+    ND Pos2D getSpawnBlock(bool accurate = false) const;
+
+    /**
+     * @brief Computes the exact world spawn block by generating and carving visited chunks
+     *        and checking whether the top block from sea level up is grass.
+     * @param previousSeed Optional previous world seed (affects icebergs/eroded badlands; default 0).
+     * @return The exact world spawn block position.
+     */
+    ND Pos2D getAccurateSpawnBlock(i64 previousSeed = 0) const;
+
+    /**
+     * @brief Checks whether a chunk block column is a valid LCE spawn block (top block from sea level up is grass).
+     * @param chunk The generated (and carved) chunk containing (x, z).
+     * @param x World X coordinate.
+     * @param z World Z coordinate.
+     * @param seaLevel Sea level Y (63 for modern LCE, 64 for Beta).
+     * @return True if the block is a valid spawn block.
+     */
+    ND static bool isSpawnBlock(const ChunkPrimer &chunk, i32 x, i32 z, i32 seaLevel = 63);
 
     /**
      * @brief Checks if a biome ID matches the valid biomes.

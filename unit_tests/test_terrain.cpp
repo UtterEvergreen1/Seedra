@@ -1211,3 +1211,71 @@ TEST_SUITE("Terrain_1_95") {
     }
 }
 
+// ============================================================
+//  World spawn (accurate chunk-carved spawn & fast search spawn)
+// ============================================================
+TEST_SUITE("World_spawn_1_95") {
+
+    static void checkSpawn(const i64 seed, const lce::BIOMESCALE scale, const Pos2D spawn) {
+        const Generator g(lce::CONSOLE::PS4, LCEVERSION::PILLAGE, seed, lce::WORLDSIZE::CLASSIC, scale);
+        const Pos2D found = g.getAccurateSpawnBlock();
+        CHECK(found.x == spawn.x);
+        CHECK(found.z == spawn.z);
+    }
+
+    TEST_CASE("bamboo jungle is a spawn biome") {
+        checkSpawn(873, lce::BIOMESCALE::SMALL, {136, 256});
+        checkSpawn(757, lce::BIOMESCALE::MEDIUM, {-8, 240});
+        checkSpawn(626, lce::BIOMESCALE::LARGE, {-176, 256});
+    }
+
+    TEST_CASE("the spawn block is grass") {
+        checkSpawn(12, lce::BIOMESCALE::SMALL, {36, 236});
+        checkSpawn(15, lce::BIOMESCALE::MEDIUM, {-32, -335});
+        checkSpawn(17, lce::BIOMESCALE::LARGE, {-188, 309});
+    }
+
+    TEST_CASE("caves and ravines are carved before the grass is checked") {
+        checkSpawn(14, lce::BIOMESCALE::SMALL, {255, 208});
+        checkSpawn(91, lce::BIOMESCALE::SMALL, {199, 225});
+        checkSpawn(68, lce::BIOMESCALE::MEDIUM, {103, 198});
+        checkSpawn(129, lce::BIOMESCALE::MEDIUM, {49, 290});
+        checkSpawn(42, lce::BIOMESCALE::LARGE, {-217, -124});
+        checkSpawn(68, lce::BIOMESCALE::LARGE, {225, 218});
+        checkSpawn(636, lce::BIOMESCALE::LARGE, {260, -37});
+    }
+
+    TEST_CASE("getSpawnBlock(true) delegates to getAccurateSpawnBlock and fast getSpawnBlock() stays in bounds") {
+        const Generator g(lce::CONSOLE::PS4, LCEVERSION::PILLAGE, 134LL, lce::WORLDSIZE::CLASSIC, lce::BIOMESCALE::SMALL);
+        const Pos2D exact = g.getSpawnBlock(true);
+        CHECK(exact == Pos2D{259, 274});
+        CHECK(exact == g.getAccurateSpawnBlock());
+
+        const Pos2D fast = g.getSpawnBlock();
+        const int b = g.getWorldCoordinateBounds();
+        CHECK(fast.x >= -b);
+        CHECK(fast.x < b);
+        CHECK(fast.z >= -b);
+        CHECK(fast.z < b);
+    }
+
+    TEST_CASE("getAccurateSpawnBlock works on pre-PILLAGE versions (AQUATIC and ELYTRA)") {
+        for (const LCEVERSION ver : {LCEVERSION::AQUATIC, LCEVERSION::ELYTRA}) {
+            const Generator g(lce::CONSOLE::WIIU, ver, 12345LL, lce::WORLDSIZE::CLASSIC, lce::BIOMESCALE::SMALL);
+            const Pos2D s = g.getAccurateSpawnBlock();
+            const int b = g.getWorldCoordinateBounds();
+            CHECK(s.x >= -b);
+            CHECK(s.x < b);
+            CHECK(s.z >= -b);
+            CHECK(s.z < b);
+            // Verify the returned coordinate actually lands on grass after carving
+            World world(&g);
+            const Pos2D chunkPos = {s.x >> 4, s.z >> 4};
+            ChunkPrimer *chunk = Chunk::provideNewChunk(g, chunkPos);
+            world.addChunk(chunkPos, chunk);
+            Chunk::populateCaves(world, chunkPos);
+            CHECK(Generator::isSpawnBlock(*chunk, s.x, s.z, 63));
+        }
+    }
+}
+
