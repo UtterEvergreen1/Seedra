@@ -378,13 +378,13 @@ namespace build::stronghold {
 
         // generateChest(worldIn, chunkBB, rng, 3, 3, 5, LootTableList.CHESTS_STRONGHOLD_LIBRARY);
         piece.setBlockState(worldIn, chunkBB, 3, 3, 5, lce::BlocksInit::CHEST.getState());
-        rng.nextLong();
+        if (chunkBB.isVecInside(piece.getWorldXYZ(3, 3, 5))) { rng.nextLong(); }
 
         if (isLargeRoom) {
             piece.setBlockState(worldIn, chunkBB, 12, 9, 1, air);
             // generateChest(worldIn, chunkBB, rng, 12, 8, 1, LootTableList.CHESTS_STRONGHOLD_LIBRARY);
             piece.setBlockState(worldIn, chunkBB, 12, 8, 1, lce::BlocksInit::CHEST.getState());
-            rng.nextLong();
+            if (chunkBB.isVecInside(piece.getWorldXYZ(12, 8, 1))) { rng.nextLong(); }
         }
 
         return true;
@@ -663,7 +663,7 @@ namespace build::stronghold {
                 // LootTableList.CHESTS_STRONGHOLD_CROSSING
                 // generateChest(worldIn, chunkBB, rng, 3, 4, 8);
                 piece.setBlockState(worldIn, chunkBB, 3, 4, 8, lce::BlocksInit::CHEST.getState());
-                rng.nextLong();
+                if (chunkBB.isVecInside(piece.getWorldXYZ(3, 4, 8))) { rng.nextLong(); }
         }
 
         return true;

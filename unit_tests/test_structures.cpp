@@ -6,6 +6,7 @@
 #include "structures/placement/stronghold.hpp"
 #include "structures/placement/netherfortress.hpp"
 #include "structures/placement/mineshaft.hpp"
+#include "structures/gen/stronghold/stronghold.hpp"
 
 // generator / biome support
 #include "terrain/generator.hpp"
@@ -667,3 +668,74 @@ TEST_SUITE("Stronghold_placement") {
     }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+//  Stronghold rolls
+// ─────────────────────────────────────────────────────────────────────────────
+TEST_SUITE("Stronghold_rolls") {
+
+    static int countRolls(RNG from, const RNG& to) {
+        for (int i = 0; i < 20000; ++i) {
+            if (from == to) return i;
+            from.advance();
+        }
+        return -1;
+    }
+
+    // rolls the library makes in the given chunk (no chunk data: every wall block rolls)
+    static int libraryRolls(const int data, const int height, const Pos2D chunk) {
+        const BoundingBox box = StructureComponent::makeBoundingBox(chunk.x * 16, 20, chunk.z * 16,
+                                                                    EnumFacing::SOUTH, 14, height, 15);
+        const StructureComponent piece(PT_Stronghold_Library, 1, box, EnumFacing::SOUTH, data);
+        const BoundingBox chunkBB = BoundingBox::makeChunkBox(chunk.x, chunk.z);
+
+        RNG expected;
+        expected.setSeed(42);
+        const RNG start = expected;
+        StructureComponent::fillWithRandomizedBlocksRNGOnly(chunkBB, piece, 0, 0, 0, 13, height - 1, 14, expected,
+                                                            nullptr);
+        return countRolls(start, expected);
+    }
+
+    static int actualRolls(const int data, const int height, const Pos2D chunk) {
+        gen::Stronghold stronghold;
+        const BoundingBox box = StructureComponent::makeBoundingBox(chunk.x * 16, 20, chunk.z * 16,
+                                                                    EnumFacing::SOUTH, 14, height, 15);
+        stronghold.generate(1LL, Pos2D(0, 0));
+        // keep only the library
+        for (int i = 0; i < stronghold.getPieceCount(); ++i) stronghold.getPiece(i).m_type = PT_Stronghold_NONE;
+        stronghold.getPiece(0) = StructureComponent(PT_Stronghold_Library, 1, box, EnumFacing::SOUTH, data);
+
+        RNG rng;
+        rng.setSeed(42);
+        const RNG start = rng;
+        rolls::Stronghold::additionalStrongholdRolls<false, false>(nullptr, &stronghold, rng, chunk.x, chunk.z,
+                                                                   stronghold.getPieceConst(0));
+        return countRolls(start, rng);
+    }
+
+    TEST_CASE("library: the door type is not read as the tall flag") {
+        // 520 cobweb rolls + 2 for the chest seed
+        CHECK(actualRolls(3 << 16, 6, {3, -7}) == libraryRolls(3 << 16, 6, {3, -7}) + 520 + 2);
+    }
+
+    TEST_CASE("tall library rolls for both chests with any door type") {
+        for (const int door: {0, 1, 2, 3}) {
+            CHECK(actualRolls(door << 16 | 1, 11, {3, -7}) == libraryRolls(door << 16 | 1, 11, {3, -7}) + 520 + 4);
+        }
+    }
+
+    TEST_CASE("generateChest rolls in the chunk that holds the chest, wherever that chunk is") {
+        for (const Pos2D chunk: {Pos2D(0, 0), Pos2D(3, -7), Pos2D(-12, 20)}) {
+            const BoundingBox box = StructureComponent::makeBoundingBox(chunk.x * 16, 20, chunk.z * 16,
+                                                                        EnumFacing::SOUTH, 5, 5, 7);
+            const StructureComponent piece(PT_Stronghold_ChestCorridor, 1, box, EnumFacing::SOUTH, 0);
+            RNG rng;
+            rng.setSeed(42);
+            const RNG start = rng;
+            StructureComponent::generateChest(BoundingBox::makeChunkBox(chunk.x + 1, chunk.z), piece, rng, 3, 2, 3);
+            CHECK(countRolls(start, rng) == 0);
+            StructureComponent::generateChest(BoundingBox::makeChunkBox(chunk.x, chunk.z), piece, rng, 3, 2, 3);
+            CHECK(countRolls(start, rng) == 2);
+        }
+    }
+}

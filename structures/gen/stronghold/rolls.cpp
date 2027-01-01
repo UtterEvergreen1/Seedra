@@ -57,7 +57,7 @@ namespace rolls {
                     if constexpr (stopStrongholdChest) {
                         if (piece == pieceStop) return true;
                     }
-                    if (piece.m_data == 2) { // rolling for the chest seed if in chunk
+                    if ((piece.m_data & 7) == 2) { // rolling for the chest seed if in chunk
                         StructureComponent::generateChest(chunkBoundingBox, piece, rng, 3, 4, 8);
                     }
                     break;
@@ -79,14 +79,15 @@ namespace rolls {
                     StructureComponent::generateChest(chunkBoundingBox, piece, rng, 3, 2, 3);
                     break;
                 case PT_Stronghold_Library:
+                    // bit 0 is the tall flag, the upper bits hold the door type
                     StructureComponent::fillWithRandomizedBlocksRNGOnly(chunkBoundingBox, piece, 0, 0, 0, 13,
-                                                                        piece.m_data ? 10 : 5, 14, rng, chunk);
+                                                                        (piece.m_data & 1) ? 10 : 5, 14, rng, chunk);
                     rng.advance<520>();
                     if constexpr (stopStrongholdChest) {
                         if (piece == pieceStop) return true;
                     }
                     StructureComponent::generateChest(chunkBoundingBox, piece, rng, 3, 3, 5);
-                    if (piece.m_data == 1) { StructureComponent::generateChest(chunkBoundingBox, piece, rng, 12, 8, 1); }
+                    if (piece.m_data & 1) { StructureComponent::generateChest(chunkBoundingBox, piece, rng, 12, 8, 1); }
                     break;
                 case PT_Stronghold_PortalRoom:
                     if constexpr (stopPortal) {
