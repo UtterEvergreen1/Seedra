@@ -268,6 +268,11 @@ public:
     ND LCEVERSION getLCEVersion() const { return this->m_config.getLCEVersion(); }
 
     /**
+     * @brief Returns true if this generator targets Beta 1.6.6 terrain (LCEVERSION::PISTONS).
+     */
+    ND bool isBeta() const { return this->getLCEVersion() == LCEVERSION::PISTONS; }
+
+    /**
      * @brief Changes the LCE version.
      * @param versionIn The new LCE version.
      */
@@ -384,6 +389,14 @@ public:
      * @return The number of biomes generated.
      */
     i32 genBiomes(biome_t *cache, const Range &range) const;
+
+    /**
+     * beta 1.6.6 WorldChunkManager.getBiomeGenAt(x, z) - block coordinates.
+     * Uses the same three climate noises (temperature x9871, humidity x39811, detail x543321) that
+     * setupNoiseStack() already initialises, applies WorldChunkManager's post-processing and then
+     * the 1/63-quantised lookup table.
+     */
+    biome_t getBetaBiomeIdAt(int x, int z) const;
 
     /**
      * @brief Retrieves the biome at a specific scale and coordinates.

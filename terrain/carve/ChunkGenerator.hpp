@@ -202,4 +202,11 @@ public:
 
     double getHeightFalloff(int blockX, int blockZ) const;
 
+private:
+    template<int YStride, int SubYCount, int SeaLevel>
+    void setBlocksInChunkImpl(int chunkX, int chunkZ, ChunkPrimer *primer);
+
+    void replaceBiomeBlocksBeta(int chunkX, int chunkZ, ChunkPrimer *primer);
+
+    void generateHeightmapBeta(int x, int y, int z);
 };

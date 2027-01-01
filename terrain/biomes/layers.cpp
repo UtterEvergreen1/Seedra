@@ -1869,8 +1869,9 @@ void mapHills(const Layer* l, biome_t* out, c_int x, c_int z, c_int w, c_int h) 
 }
 
 
-static biome_t reduceID(c_int id) {
-    if (id == biome_t::none) return biome_t::none;
+static biome_t reduceID(c_int id, c_int mc) {
+    // 255 is also a normal random river value (checked in PS4 1.95, older versions are kept as they were)
+    if (mc < MC_1_14 && id == biome_t::none) return biome_t::none;
     const int v = static_cast<int>(id);
     return static_cast<biome_t>(v >= 2 ? 2 + (v & 1) : v);
 }
@@ -1904,11 +1905,11 @@ void mapRiver(const Layer* l, biome_t* out, c_int x, c_int z, c_int w, c_int h) 
             biome_t v12 = vz2[i + 1];
 
             if (mc >= MC_1_7) {
-                v01 = reduceID(v01);
-                v11 = reduceID(v11);
-                v21 = reduceID(v21);
-                v10 = reduceID(v10);
-                v12 = reduceID(v12);
+                v01 = reduceID(v01, mc);
+                v11 = reduceID(v11, mc);
+                v21 = reduceID(v21, mc);
+                v10 = reduceID(v10, mc);
+                v12 = reduceID(v12, mc);
             } else if (v11 == 0) {
                 out[i + j * w] = river;
                 continue;

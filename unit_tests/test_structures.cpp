@@ -6,6 +6,9 @@
 #include "structures/placement/stronghold.hpp"
 #include "structures/placement/netherfortress.hpp"
 #include "structures/placement/mineshaft.hpp"
+#include "structures/gen/mineshaft/mineshaft.hpp"
+#include "terrain/ChunkPrimer.hpp"
+#include "terrain/World.hpp"
 
 // generator / biome support
 #include "terrain/generator.hpp"
@@ -96,9 +99,9 @@ TEST_SUITE("Village_placement") {
         Placement::Village<false>::setWorldSize(lce::WORLDSIZE::CLASSIC);
         const Generator g = makeGen(12345LL);
 
-        constexpr int HALF = 512;
+        const int half     = g.getWorldCoordinateBounds() / 2;
         const auto all     = Placement::Village<false>::getAllPositions(&g);
-        const auto bounded = Placement::Village<false>::getAllPositionsBounded(&g, -HALF, -HALF, HALF, HALF);
+        const auto bounded = Placement::Village<false>::getAllPositionsBounded(&g, -half, -half, half, half);
 
         // Every bounded position must exist in the full list
         for (const Pos2D &bp : bounded) {
@@ -677,5 +680,135 @@ TEST_SUITE("Biome_layers_1_95") {
                           lce::BIOMESCALE::LARGE);
         CHECK(g.getBiomeIdAt(4, 93, 50) == biome_t::swamp);
         CHECK(g.getBiomeIdAt(4, 95, 54) == biome_t::swamp);
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  River layer
+// ─────────────────────────────────────────────────────────────────────────────
+TEST_SUITE("River_layer_1_95") {
+
+    TEST_CASE("river value 255 is a normal value") {
+        const Generator g(lce::CONSOLE::PS4, LCEVERSION::PILLAGE, 4343001224240516785LL, lce::WORLDSIZE::CLASSIC,
+                          lce::BIOMESCALE::MEDIUM);
+        // birch forest hills in the game, not river
+        CHECK(static_cast<int>(g.getBiomeIdAt(4, 22, -61)) == 28);
+        CHECK(static_cast<int>(g.getBiomeIdAt(4, 18, -57)) == 28);
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Mineshaft crossing
+// ─────────────────────────────────────────────────────────────────────────────
+TEST_SUITE("Mineshaft_crossing") {
+
+    TEST_CASE("two-floor crossing: solid between the floors at the sides, nothing carved below") {
+        const Generator g = makeGen(1LL);
+        World world(&g);
+        auto* chunk = new ChunkPrimer();
+        for (int x = 0; x < 16; ++x)
+            for (int z = 0; z < 16; ++z)
+                for (int y = 0; y < 64; ++y) chunk->setBlockId(x, y, z, 1);
+        world.addChunk({0, 0}, chunk);
+
+        // 5x7x5 room from (4,20,4) to (8,26,8)
+        StructureComponent piece(PT_Mineshaft_Crossing, 1, BoundingBox(4, 20, 4, 8, 26, 8), EnumFacing::SOUTH, 1);
+        RNG rng;
+        rng.setSeed(1);
+        build::mineshaft::addComponentParts(world, rng, BoundingBox::makeChunkBox(0, 0), piece);
+
+        for (const int y: {20, 21, 22, 24, 25, 26}) CHECK(chunk->getBlockId(6, y, 4) == 0); // both floors are open
+        CHECK(chunk->getBlockId(6, 23, 4) == 1); // the side between the floors stays
+        CHECK(chunk->getBlockId(6, 23, 6) == 0); // the middle is open
+        CHECK(chunk->getBlockId(6, 18, 6) == 1); // nothing below the room
+    }
+}
+      
+// ─────────────────────────────────────────────────────────────────────────────
+//  Stronghold piece limit
+// ─────────────────────────────────────────────────────────────────────────────
+TEST_SUITE("Stronghold_piece_limit") {
+    // These need several attempts, and one failed attempt has more than 512 pieces (517 and 532).
+    TEST_CASE("strongholds with a very big failed attempt still generate") {
+        gen::Stronghold stronghold;
+        stronghold.generate(205428545728700LL, 6, 6);
+        CHECK(stronghold.m_portalRoomPiece != nullptr);
+        CHECK(stronghold.getPieceCount() == 163);
+
+        stronghold.generate(71558145013102LL, -8, 4);
+        CHECK(stronghold.m_portalRoomPiece != nullptr);
+        CHECK(stronghold.getPieceCount() == 134);
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Stronghold rolls
+// ─────────────────────────────────────────────────────────────────────────────
+TEST_SUITE("Stronghold_rolls") {
+
+    static int countRolls(RNG from, const RNG& to) {
+        for (int i = 0; i < 20000; ++i) {
+            if (from == to) return i;
+            from.advance();
+        }
+        return -1;
+    }
+
+    // rolls the library makes in the given chunk (no chunk data: every wall block rolls)
+    static int libraryRolls(const int data, const int height, const Pos2D chunk) {
+        const BoundingBox box = StructureComponent::makeBoundingBox(chunk.x * 16, 20, chunk.z * 16,
+                                                                    EnumFacing::SOUTH, 14, height, 15);
+        const StructureComponent piece(PT_Stronghold_Library, 1, box, EnumFacing::SOUTH, data);
+        const BoundingBox chunkBB = BoundingBox::makeChunkBox(chunk.x, chunk.z);
+
+        RNG expected;
+        expected.setSeed(42);
+        const RNG start = expected;
+        StructureComponent::fillWithRandomizedBlocksRNGOnly(chunkBB, piece, 0, 0, 0, 13, height - 1, 14, expected,
+                                                            nullptr);
+        return countRolls(start, expected);
+    }
+
+    static int actualRolls(const int data, const int height, const Pos2D chunk) {
+        gen::Stronghold stronghold;
+        const BoundingBox box = StructureComponent::makeBoundingBox(chunk.x * 16, 20, chunk.z * 16,
+                                                                    EnumFacing::SOUTH, 14, height, 15);
+        stronghold.generate(1LL, Pos2D(0, 0));
+        // keep only the library
+        for (int i = 0; i < stronghold.getPieceCount(); ++i) stronghold.getPiece(i).m_type = PT_Stronghold_NONE;
+        stronghold.getPiece(0) = StructureComponent(PT_Stronghold_Library, 1, box, EnumFacing::SOUTH, data);
+
+        RNG rng;
+        rng.setSeed(42);
+        const RNG start = rng;
+        rolls::Stronghold::additionalStrongholdRolls<false, false>(nullptr, &stronghold, rng, chunk.x, chunk.z,
+                                                                   stronghold.getPieceConst(0));
+        return countRolls(start, rng);
+    }
+
+    TEST_CASE("library: the door type is not read as the tall flag") {
+        // 520 cobweb rolls + 2 for the chest seed
+        CHECK(actualRolls(3 << 16, 6, {3, -7}) == libraryRolls(3 << 16, 6, {3, -7}) + 520 + 2);
+    }
+
+    TEST_CASE("tall library rolls for both chests with any door type") {
+        for (const int door: {0, 1, 2, 3}) {
+            CHECK(actualRolls(door << 16 | 1, 11, {3, -7}) == libraryRolls(door << 16 | 1, 11, {3, -7}) + 520 + 4);
+        }
+    }
+
+    TEST_CASE("generateChest rolls in the chunk that holds the chest, wherever that chunk is") {
+        for (const Pos2D chunk: {Pos2D(0, 0), Pos2D(3, -7), Pos2D(-12, 20)}) {
+            const BoundingBox box = StructureComponent::makeBoundingBox(chunk.x * 16, 20, chunk.z * 16,
+                                                                        EnumFacing::SOUTH, 5, 5, 7);
+            const StructureComponent piece(PT_Stronghold_ChestCorridor, 1, box, EnumFacing::SOUTH, 0);
+            RNG rng;
+            rng.setSeed(42);
+            const RNG start = rng;
+            StructureComponent::generateChest(BoundingBox::makeChunkBox(chunk.x + 1, chunk.z), piece, rng, 3, 2, 3);
+            CHECK(countRolls(start, rng) == 0);
+            StructureComponent::generateChest(BoundingBox::makeChunkBox(chunk.x, chunk.z), piece, rng, 3, 2, 3);
+            CHECK(countRolls(start, rng) == 2);
+        }
     }
 }

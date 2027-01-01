@@ -66,9 +66,11 @@ namespace Placement {
 
     template<typename Derived>
     bool StaticStructure<Derived>::verifyChunkPosition(const Generator *g, c_int chunkX, c_int chunkZ) {
-        if (chunkX < -CHUNK_BOUNDS || chunkX > CHUNK_BOUNDS || chunkZ < -CHUNK_BOUNDS || chunkZ > CHUNK_BOUNDS)
-            return false;
-
+        // NOTE: unlike DynamicStructure (FjIsFeatureChunk::couldSpawnInChunk, which applies a
+        // world-edge margin of XZSize/2-3), the game's static placement checks
+        // (VillageFeature/RandomScatteredLargeFeature::isFeatureChunk) only test the biome --
+        // they have no world-edge check at all, which is why villages and temples legitimately
+        // exist at chunks outside CHUNK_BOUNDS in real saves.
         return Generator::id_matches(g->getBiomeIdAt(1, (chunkX << 4) + 8, (chunkZ << 4) + 8), VALID_BIOMES);
     }
 
@@ -79,6 +81,15 @@ namespace Placement {
 
 
     template<> c_int StaticStructure<Feature>::SALT = 14357617;
+    // Must mirror Feature::getFeatureType(): desert/jungle -> temple, swamp -> hut, snow -> igloo.
+    template<>
+    c_u64 StaticStructure<Feature>::VALID_BIOMES = makeBiomeBitmask<
+        biome_t::desert, biome_t::desert_hills,
+        biome_t::jungle, biome_t::jungle_hills,
+        biome_t::bamboo_jungle, biome_t::bamboo_jungle_hills,
+        biome_t::swamp,
+        biome_t::snowy_tundra, biome_t::snowy_taiga
+    >();
 
     void Feature::setWorldSize(const lce::WORLDSIZE worldSize) {
         CHUNK_BOUNDS = getChunkWorldBounds(worldSize);
