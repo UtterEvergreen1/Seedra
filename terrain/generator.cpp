@@ -1,9 +1,11 @@
 #include "generator.hpp"
 
+#include "biomes/beta_biomes.hpp"
 #include "biomes/biome.hpp"
 #include "common/StringHash.hpp"
 #include "common/range.hpp"
 #include "common/rng.hpp"
+#include "structures/__include.hpp"
 #include "terrain/biomes/biomeDepthAndScale.hpp"
 #include "terrain/noise/noise.hpp"
 
@@ -36,6 +38,9 @@ Generator::Generator(const Generator &other) {
 }
 
 void Generator::setup() {
+    // structure placement statics depend on the world size (region size / chunk range /
+    // world-edge margin); keep them in sync with this generator's config.
+    Placement::setWorldSize(this->getWorldSize());
     this->m_biomeCaches.reserve(5); // for scales 1, 4, 16, 64, 256
     for (int cacheScale = 1; cacheScale <= 256; cacheScale <<= 2) {
         this->m_biomeCaches.emplace_back(cacheScale, this->m_config.getWorldBounds() >> (cacheScale >> 1));
@@ -122,12 +127,31 @@ void Generator::reloadCache() {
 
 void Generator::setupNoiseStack() const {
     m_chunk_noise.rng.setSeed(static_cast<u64>(this->getWorldSeed()));
-    m_chunk_noise.minLimitPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
-    m_chunk_noise.maxLimitPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
-    m_chunk_noise.mainPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
-    m_chunk_noise.surfaceNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
-    m_chunk_noise.scaleNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
-    m_chunk_noise.depthNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+    if (this->isBeta()) {
+        // beta 1.6.6 order: f912_k, f911_l, f910_m, f909_n, f908_o, f922_a, f921_b, mobSpawnerNoise.
+        m_chunk_noise.maxLimitPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.minLimitPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.mainPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.sandNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.stoneNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.scaleNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.depthNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.mobSpawnerNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+
+        m_chunk_noise.rng.setSeed(static_cast<u64>(this->getWorldSeed() * 9871LL));
+        m_chunk_noise.tempNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
+        m_chunk_noise.rng.setSeed(static_cast<u64>(this->getWorldSeed() * 39811LL));
+        m_chunk_noise.humidNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
+        m_chunk_noise.rng.setSeed(static_cast<u64>(this->getWorldSeed() * 543321LL));
+        m_chunk_noise.detailNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
+    } else {
+        m_chunk_noise.minLimitPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.maxLimitPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.mainPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.surfaceNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
+        m_chunk_noise.scaleNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.depthNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+    }
     m_chunk_noise.initialized = true;
 }
 
@@ -144,6 +168,7 @@ MU void Generator::changeLCEVersion(const LCEVERSION versionIn) {
     if (this->getLCEVersion() == versionIn) return;
 
     this->m_config.setLCEVersion(versionIn);
+    m_chunk_noise.initialized = false; // noise stack differs between PISTONS (beta) and modern
     setupLayerStack(&this->m_layerStack, versionIn, this->getBiomeScale());
     //reapply the layers' seed
     setLayerSeed(this->m_layerStack.entry_1, static_cast<u64>(this->getWorldSeed()));
@@ -176,6 +201,7 @@ MU void Generator::changeWorldSize(const lce::WORLDSIZE size) {
     if (this->getWorldSize() == size) return;
 
     this->m_config.setWorldSize(size);
+    Placement::setWorldSize(size);
     this->reloadCache();
 }
 
@@ -190,6 +216,9 @@ MU void Generator::changeWorldSize(const lce::WORLDSIZE size) {
  * @return size to malloc()
  */
 size_t Generator::getMinCacheSize(c_u32 scale, c_int sx, c_int sz) const {
+    if (this->isBeta()) {
+        return static_cast<size_t>(sx) * static_cast<size_t>(sz);
+    }
     // recursively check the layer stack for the max buffer
     const Layer *layerForScale = getLayerForScale(scale);
     if (!layerForScale) {
@@ -222,7 +251,44 @@ biome_t *Generator::allocCache(const Range &range) const {
  * @param[in] range the range to generate the biomes in
  * @return zero upon success
  */
+biome_t Generator::getBetaBiomeIdAt(c_int x, c_int z) const {
+    const ChunkNoise &n = this->getChunkNoise();
+    std::array<double, 1> t{}, h{}, d{};
+
+    // Scales are beta's, divided by 1.5 inside NoiseGeneratorOctaves2.func_4111_a.  The last
+    // template argument (Lacunarity) is beta's "persistence" parameter: 0.25 / 1/3 / 0.5882.
+    n.tempNoise .template getRegionBeta<1, 1, 0.025 / 1.5, 0.025 / 1.5, 0.5, 0.25>(t, x, z);
+    n.humidNoise.template getRegionBeta<1, 1, 0.05  / 1.5, 0.05  / 1.5, 0.5, 1.0 / 3.0>(h, x, z);
+    n.detailNoise.template getRegionBeta<1, 1, 0.25 / 1.5, 0.25 / 1.5, 0.5, 0.5882352941176471>(d, x, z);
+
+    // WorldChunkManager.loadBlockGeneratorData post-processing.
+    const double detail = d[0] * 1.1 + 0.5;
+    double temperature = (t[0] * 0.15 + 0.7) * 0.99 + detail * 0.01;
+    double humidity = (h[0] * 0.15 + 0.5) * 0.998 + detail * 0.002;
+
+    temperature = 1.0 - (1.0 - temperature) * (1.0 - temperature);
+    if (temperature < 0.0) temperature = 0.0;
+    if (humidity < 0.0) humidity = 0.0;
+    if (temperature > 1.0) temperature = 1.0;
+    if (humidity > 1.0) humidity = 1.0;
+
+    return beta_biomes::from_lookup(temperature, humidity);
+}
+
 i32 Generator::genBiomes(biome_t *cache, const Range &range) const {
+    // beta 1.6.6 has no GenLayer stack - every biome comes from the temperature/humidity ladder.
+    if (this->isBeta()) {
+        const int step = static_cast<int>(range.scale ? range.scale : 1);
+        const int bx = range.x * step;
+        const int bz = range.z * step;
+        for (int z = 0; z < range.sz; ++z) {
+            for (int x = 0; x < range.sx; ++x) {
+                cache[z * range.sx + x] = getBetaBiomeIdAt(bx + x * step, bz + z * step);
+            }
+        }
+        return 0;
+    }
+
     const Layer *layerForScale = getLayerForScale(range.scale);
     if (!layerForScale) return false;
     genArea(layerForScale, cache, range.x, range.z, range.sx, range.sz);
@@ -605,8 +671,8 @@ MU Pos2D Generator::getSpawnBlock() const {
         // getBiomeDepthAndScale(id, nullptr, nullptr, &grass);
         getBiomeDepthAndScale<false, false, true, false>(id, nullptr, nullptr, &grass, nullptr);
 
-        printf("res=%d, id=%d, spawn=(%d, %d), y=%.2f grass=%d\n",
-               res, id, spawn.x, spawn.z, y, grass);
+        /*printf("res=%d, id=%d, spawn=(%d, %d), y=%.2f grass=%d\n",
+               res, id, spawn.x, spawn.z, y, grass);*/
 
         if (grass > 0 && y >= static_cast<float>(grass)) break;
 
@@ -662,8 +728,10 @@ MU bool Generator::areBiomesViable(const Pos2D pos, const int rad, const uint64_
  * @param mutatedValidBiomes u64 value of the valid mutated biomes
  * @return true if the biome id exists in the valid biomes
  */
-bool Generator::id_matches(const biome_t id, c_u64 validBiomes, c_u64 mutatedValidBiomes) {
-    if (id == biome_t::none) return false;
+bool Generator::id_matches(const biome_t idIn, c_u64 validBiomes, c_u64 mutatedValidBiomes) {
+    if (idIn == biome_t::none) return false;
+    // beta ids (200-209) don't fit a u64 mask - compare their modern equivalent instead.
+    const biome_t id = beta_biomes::canonical(idIn);
     const int _id = static_cast<int>(id);
     return _id < 128
         ? (validBiomes & (1ULL << _id)) != 0

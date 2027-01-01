@@ -23,6 +23,9 @@ namespace Placement {
         c_i64 featureSeed = static_cast<i64>(regionX * Derived::REGION_SIZE) * 341873128712ULL +
                             static_cast<i64>(regionZ * Derived::REGION_SIZE) * 132897987541ULL + g->getWorldSeed() + Derived::SALT;
         rng.setSeed(static_cast<u64>(featureSeed));
+        for (int extra = 0; extra < EXTRA_DRAWS_BEFORE_WALK; ++extra) {
+            rng.nextInt(Derived::CHUNK_RANGE);
+        }
         std::unordered_set<Pos2D, Pos2D::Hasher> attempted;
         for (size_t attempts = 0; attempts < Derived::ATTEMPTS; attempts++) {
             int xChunk = rng.nextInt(Derived::CHUNK_RANGE);

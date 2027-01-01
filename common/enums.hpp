@@ -17,7 +17,9 @@ enum class LCEVERSION : i8 {
     POTIONS = 4, ///< Represents the Potions update.
     ADVENTURE = 5, ///< Represents the Adventure update.
     PILLAGE = 6, ///< Represents the Pillage update.
-    NONE = 7 ///< Represents no specific version.
+    PISTONS = 7, ///< Represents the Pistons update (Beta 1.6.6).
+    PISTON = PISTONS, ///< Alias for the Pistons update.
+    NONE = 8 ///< Represents no specific version.
 };
 
 /// Minecraft world generators
@@ -28,6 +30,7 @@ enum class WORLDGENERATOR : i8 {
 
 /// Minecraft Java versions
 enum MCVERSION : i8 {
+    MC_B1_6_6 = -1, ///< Version Beta 1.6.6
     MC_1_0 = 0, ///< Version 1.0
     MC_1_1 = 1, ///< Version 1.1
     MC_1_2 = 2, ///< Version 1.2
@@ -88,6 +91,8 @@ MU static std::string LceVersionToString(const LCEVERSION version) {
             return "POTIONS";
         case LCEVERSION::ADVENTURE:
             return "ADVENTURE";
+        case LCEVERSION::PISTONS:
+            return "PISTONS";
         case LCEVERSION::NONE:
         default:
             return "NONE";
@@ -115,6 +120,9 @@ inline LCEVERSION strToLCEVERSION(const std::string& version) {
     }
     if (version == "ADVENTURE") {
         return LCEVERSION::ADVENTURE;
+    }
+    if (version == "PISTONS" || version == "PISTON") {
+        return LCEVERSION::PISTONS;
     }
     return LCEVERSION::NONE;
 }
@@ -187,6 +195,8 @@ MU static MCVERSION getMCVersion(const LCEVERSION lceVersionIn) {
             return MCVERSION::MC_1_0;
         case LCEVERSION::PILLAGE:
             return MCVERSION::MC_1_14;
+        case LCEVERSION::PISTONS:
+            return MCVERSION::MC_B1_6_6;
         case LCEVERSION::NONE:
             return MCVERSION::MC_1_0;
     }
@@ -216,6 +226,8 @@ MU static MCVERSION getMCVersion() {
             return MCVERSION::MC_1_0;
         case LCEVERSION::PILLAGE:
             return MCVERSION::MC_1_14;
+        case LCEVERSION::PISTONS:
+            return MCVERSION::MC_B1_6_6;
         case LCEVERSION::NONE:
             return MCVERSION::MC_1_0;
     }
@@ -229,6 +241,8 @@ MU static MCVERSION getMCVersion() {
  */
 MU static std::string mcVersionToString(const MCVERSION version) {
     switch (version) {
+        case MCVERSION::MC_B1_6_6:
+            return "b1.6.6";
         case MCVERSION::MC_1_0:
             return "1.0";
         case MCVERSION::MC_1_1:

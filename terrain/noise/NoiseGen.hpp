@@ -173,6 +173,23 @@ public:
             amplitude *= Persistence;
         }
     }
+
+    /**
+     * @brief Beta 1.6.6 NoiseGeneratorOctaves2::func_4111_a (used for beta climate fields).
+     * Scales each octave by frequency directly without multiplying by amplitude.
+     */
+    template<int Width, int Height, double XScale, double ZScale, double Persistence = 0.5, double Lacunarity = 2.0>
+    void getRegionBeta(std::array<double, Width * Height> &noiseValues, double xOffset, double zOffset) const {
+        memset(noiseValues.data(), 0, sizeof(noiseValues));
+        double amplitude = 1.0, frequency = 1.0;
+
+        for (int i = 0; i < Levels; ++i) {
+            noiseLevels[i].template add<Width, Height>(noiseValues, xOffset, zOffset,
+                               XScale * frequency, ZScale * frequency, 0.55 / amplitude);
+            frequency *= Lacunarity;
+            amplitude *= Persistence;
+        }
+    }
 };
 
 /**
@@ -216,6 +233,13 @@ public:
     void getRegion(const Generator *g,
                              std::array<Container, XSize * YSize * ZSize> &noiseArray,
                              int xOffset, int yOffset, int zOffset) const;
+
+    /// Same as getRegion(), but with fractional offsets.  beta's gravelNoise is sampled at
+    /// y = 109.0134 (ChunkProviderGenerate.replaceBlocksForBiome), which cannot be passed as an int.
+    template<typename Container, int XSize, int YSize, int ZSize, double XScale, double YScale, double ZScale>
+    void getRegionD(const Generator *g,
+                    std::array<Container, XSize * YSize * ZSize> &noiseArray,
+                    double xOffset, double yOffset, double zOffset) const;
 };
 
 
@@ -223,10 +247,17 @@ public:
 struct ChunkNoise {
     bool initialized = false; ///< Indicates if the noise generators have been initialized.
     RNG rng; ///< The RNG state after setting up the scales.
-    NoiseGeneratorOctaves<16> minLimitPerlinNoise{}; ///< Noise generator for minimum limit Perlin noise.
-    NoiseGeneratorOctaves<16> maxLimitPerlinNoise{}; ///< Noise generator for maximum limit Perlin noise.
-    NoiseGeneratorOctaves<8> mainPerlinNoise{}; ///< Noise generator for main Perlin noise.
-    NoiseGeneratorPerlin<4> surfaceNoise{}; ///< Noise generator for surface noise.
-    NoiseGeneratorOctaves<10> scaleNoise{}; ///< Noise generator for scale noise (currently unused).
-    NoiseGeneratorOctaves<16> depthNoise{}; ///< Noise generator for depth noise.
+    NoiseGeneratorOctaves<16> minLimitPerlinNoise{}; ///< Noise generator for minimum limit Perlin noise (beta: f911_l).
+    NoiseGeneratorOctaves<16> maxLimitPerlinNoise{}; ///< Noise generator for maximum limit Perlin noise (beta: f912_k).
+    NoiseGeneratorOctaves<8> mainPerlinNoise{}; ///< Noise generator for main Perlin noise (beta: f910_m).
+    NoiseGeneratorPerlin<4> surfaceNoise{}; ///< Noise generator for modern surface noise.
+    NoiseGeneratorOctaves<10> scaleNoise{}; ///< Noise generator for scale noise (beta: f922_a).
+    NoiseGeneratorOctaves<16> depthNoise{}; ///< Noise generator for depth noise (beta: f921_b).
+    // Beta 1.6.6 (LCEVERSION::PISTONS) additional noise generators:
+    NoiseGeneratorOctaves<4> sandNoise{}; ///< beta f909_n - drives both sandNoise and gravelNoise fields.
+    NoiseGeneratorOctaves<4> stoneNoise{}; ///< beta f908_o - drives stoneNoise (surface depth).
+    NoiseGeneratorOctaves<8> mobSpawnerNoise{}; ///< beta mobSpawnerNoise - tree density in populate().
+    NoiseGeneratorPerlin<4> tempNoise{}; ///< beta temperature climate noise.
+    NoiseGeneratorPerlin<4> humidNoise{}; ///< beta humidity climate noise.
+    NoiseGeneratorPerlin<2> detailNoise{}; ///< beta detail climate noise.
 };

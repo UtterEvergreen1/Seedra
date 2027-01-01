@@ -1,9 +1,13 @@
 #include "include/doctest.h"
 
 #include "terrain/ChunkPrimer.hpp"
+#include "terrain/Chunk.hpp"
+#include "terrain/World.hpp"
 #include "terrain/WorldConfig.hpp"
 #include "terrain/PopulationReverser.hpp"
 #include "terrain/generator.hpp"
+#include "terrain/biomes/beta_biomes.hpp"
+#include "terrain/biomes/biome.hpp"
 #include "terrain/biomes/biomeDepthAndScale.hpp"
 #include "terrain/biomes/biome_t.hpp"
 #include "terrain/biomes/layers.hpp"
@@ -964,6 +968,135 @@ TEST_SUITE("scanBoxHull") {
             CHECK(p.y >= minP.y - 1);
             CHECK(p.y <= maxP.y + 1);
         }
+    }
+}
+
+// ============================================================
+//  LCEVERSION::PISTONS (Beta 1.6.6) vs modern terrain separation
+// ============================================================
+TEST_SUITE("Beta 1.6.6 (PISTONS) separation") {
+
+    static void ensureBiomesRegistered() {
+        static bool registered = false;
+        if (!registered) {
+            Biome::registerBiomes();
+            registered = true;
+        }
+    }
+
+    TEST_CASE("LCEVERSION::PISTONS and PISTON alias map to Beta 1.6.6") {
+        CHECK(LCEVERSION::PISTON == LCEVERSION::PISTONS);
+        CHECK(LceVersionToString(LCEVERSION::PISTONS) == "PISTONS");
+        CHECK(strToLCEVERSION("PISTONS") == LCEVERSION::PISTONS);
+        CHECK(strToLCEVERSION("PISTON") == LCEVERSION::PISTONS);
+        CHECK(getMCVersion(LCEVERSION::PISTONS) == MCVERSION::MC_B1_6_6);
+        CHECK(getMCVersion<LCEVERSION::PISTONS>() == MCVERSION::MC_B1_6_6);
+        CHECK(mcVersionToString(MCVERSION::MC_B1_6_6) == "b1.6.6");
+    }
+
+    TEST_CASE("Generator::isBeta is true only for PISTONS") {
+        Generator betaGen(lce::CONSOLE::XBOX360, LCEVERSION::PISTONS, 12345LL,
+                          lce::WORLDSIZE::CLASSIC, lce::BIOMESCALE::SMALL);
+        Generator modernGen(lce::CONSOLE::XBOX360, LCEVERSION::AQUATIC, 12345LL,
+                            lce::WORLDSIZE::CLASSIC, lce::BIOMESCALE::SMALL);
+        Generator elytraGen(lce::CONSOLE::XBOX360, LCEVERSION::ELYTRA, 12345LL,
+                            lce::WORLDSIZE::CLASSIC, lce::BIOMESCALE::SMALL);
+
+        CHECK(betaGen.isBeta());
+        CHECK_FALSE(modernGen.isBeta());
+        CHECK_FALSE(elytraGen.isBeta());
+    }
+
+    TEST_CASE("PISTONS generates beta biomes while modern versions generate GenLayer biomes") {
+        Generator betaGen(lce::CONSOLE::XBOX360, LCEVERSION::PISTONS, 12345LL,
+                          lce::WORLDSIZE::CLASSIC, lce::BIOMESCALE::SMALL);
+        Generator modernGen(lce::CONSOLE::XBOX360, LCEVERSION::AQUATIC, 12345LL,
+                            lce::WORLDSIZE::CLASSIC, lce::BIOMESCALE::SMALL);
+
+        for (int x = -32; x <= 32; x += 16) {
+            for (int z = -32; z <= 32; z += 16) {
+                CHECK(beta_biomes::is_beta_biome(betaGen.getBiomeIdAt(1, x, z)));
+                CHECK_FALSE(beta_biomes::is_beta_biome(modernGen.getBiomeIdAt(1, x, z)));
+            }
+        }
+    }
+
+    TEST_CASE("changeLCEVersion switches cleanly between modern and PISTONS") {
+        Generator g(lce::CONSOLE::XBOX360, LCEVERSION::AQUATIC, 12345LL,
+                    lce::WORLDSIZE::CLASSIC, lce::BIOMESCALE::SMALL);
+        const biome_t modernBiome = g.getBiomeIdAt(1, 0, 0);
+        CHECK_FALSE(beta_biomes::is_beta_biome(modernBiome));
+
+        g.changeLCEVersion(LCEVERSION::PISTONS);
+        CHECK(g.isBeta());
+        const biome_t betaBiome = g.getBiomeIdAt(1, 0, 0);
+        CHECK(beta_biomes::is_beta_biome(betaBiome));
+
+        g.changeLCEVersion(LCEVERSION::AQUATIC);
+        CHECK_FALSE(g.isBeta());
+        CHECK(g.getBiomeIdAt(1, 0, 0) == modernBiome);
+    }
+
+    TEST_CASE("provideNewChunk produces distinct valid chunks for PISTONS vs modern") {
+        ensureBiomesRegistered();
+
+        Generator betaGen(lce::CONSOLE::XBOX360, LCEVERSION::PISTONS, 12345LL,
+                          lce::WORLDSIZE::CLASSIC, lce::BIOMESCALE::SMALL);
+        Generator modernGen(lce::CONSOLE::XBOX360, LCEVERSION::AQUATIC, 12345LL,
+                            lce::WORLDSIZE::CLASSIC, lce::BIOMESCALE::SMALL);
+
+        ChunkPrimer* betaChunk = Chunk::provideNewChunk(betaGen, Pos2D(0, 0));
+        ChunkPrimer* modernChunk = Chunk::provideNewChunk(modernGen, Pos2D(0, 0));
+
+        REQUIRE(betaChunk != nullptr);
+        REQUIRE(modernChunk != nullptr);
+
+        // Both should have bedrock at y=0 and solid terrain below sea level
+        CHECK(betaChunk->getBlockId(0, 0, 0) == lce::blocks::BEDROCK_ID);
+        CHECK(modernChunk->getBlockId(0, 0, 0) == lce::blocks::BEDROCK_ID);
+
+        // Beta 1.6.6 terrain is strictly 128 blocks tall (y in [0, 127])
+        CHECK(betaChunk->getHighestYBlock() < 128);
+
+        // Beta and modern terrain for the same seed must differ
+        bool differs = false;
+        for (int x = 0; x < 16 && !differs; ++x) {
+            for (int z = 0; z < 16 && !differs; ++z) {
+                for (int y = 0; y < 128 && !differs; ++y) {
+                    if (betaChunk->getBlockId(x, y, z) != modernChunk->getBlockId(x, y, z)) {
+                        differs = true;
+                    }
+                }
+            }
+        }
+        CHECK(differs);
+
+        delete betaChunk;
+        delete modernChunk;
+    }
+
+    TEST_CASE("World chunk creation and decoration succeeds for both PISTONS and modern") {
+        ensureBiomesRegistered();
+
+        const AreaRange range({0, 0}, {1, 1});
+
+        Generator betaGen(lce::CONSOLE::XBOX360, LCEVERSION::PISTONS, 12345LL,
+                          lce::WORLDSIZE::CLASSIC, lce::BIOMESCALE::SMALL);
+        World betaWorld(&betaGen);
+        betaWorld.createChunks(range);
+        betaWorld.decorateCaves(range, false);
+        betaWorld.decorateChunks(range);
+        REQUIRE(betaWorld.chunkExists({0, 0}));
+        CHECK(betaWorld.getChunk({0, 0})->stage == Stage::STAGE_DONE);
+
+        Generator modernGen(lce::CONSOLE::XBOX360, LCEVERSION::AQUATIC, 12345LL,
+                            lce::WORLDSIZE::CLASSIC, lce::BIOMESCALE::SMALL);
+        World modernWorld(&modernGen);
+        modernWorld.createChunks(range);
+        modernWorld.decorateCaves(range, true);
+        modernWorld.decorateChunks(range);
+        REQUIRE(modernWorld.chunkExists({0, 0}));
+        CHECK(modernWorld.getChunk({0, 0})->stage == Stage::STAGE_DONE);
     }
 }
 
