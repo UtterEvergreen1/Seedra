@@ -15,6 +15,7 @@
 #include "structures/gen2/ocean_monument/OceanMonumentPieces.hpp"
 #include "terrain/decorators/WorldGenDungeons.hpp"
 #include "terrain/decorators/WorldGenLakes.hpp"
+#include "terrain/decorators/WorldGenClay.hpp"
 #include "terrain/decorators/WorldGenMinable.hpp"
 #include "terrain/decorators/WorldGenFlowers.hpp"
 #include "terrain/decorators/WorldGenTallGrass.hpp"
@@ -116,11 +117,13 @@ namespace Chunk {
         const ChunkPrimer* chunk3 = world.getChunk({chunkPos.x - 1, chunkPos.z});
         // Checks if caves are done on adj chunks before decorating
 
+        c_bool isBeta = world.getGenerator()->isBeta();
+
         //south-east
         if (chunk1 && chunk2 && chunk1->stage >= Stage::STAGE_STRUCTURE && chunk2->stage >= Stage::STAGE_STRUCTURE) {
             ChunkPrimer* chunk4 = world.getChunk({chunkPos.x + 1, chunkPos.z + 1});
             if (chunk4 != nullptr && chunk4->stage >= Stage::STAGE_STRUCTURE) {
-                populateCaves(world, chunkPos);
+                if (isBeta) populateCaves(world, chunkPos);
                 // populateLight(world, g, chunkPos.x, chunkPos.z);
                 populateStructures(world, chunkPos);
                 populateDecorations(world, chunkPos);
@@ -131,7 +134,7 @@ namespace Chunk {
         if (chunk3 && chunk2 && chunk3->stage >= Stage::STAGE_STRUCTURE && chunk2->stage >= Stage::STAGE_STRUCTURE) {
             ChunkPrimer* chunk4 = world.getChunk({chunkPos.x - 1, chunkPos.z + 1});
             if (chunk4 != nullptr && chunk4->stage >= Stage::STAGE_STRUCTURE) {
-                populateCaves(world, chunkPos);
+                if (isBeta) populateCaves(world, chunkPos);
                 // populateLight(world, g, chunkPos.x, chunkPos.z);
                 Pos2D newPos(chunkPos.x - 1, chunkPos.z);
                 populateStructures(world, newPos);
@@ -143,7 +146,7 @@ namespace Chunk {
         if (chunk && chunk1 && chunk->stage >= Stage::STAGE_STRUCTURE && chunk1->stage >= Stage::STAGE_STRUCTURE) {
             ChunkPrimer* chunk4 = world.getChunk({chunkPos.x + 1, chunkPos.z - 1});
             if (chunk4 != nullptr && chunk4->stage >= Stage::STAGE_STRUCTURE) {
-                populateCaves(world, chunkPos);
+                if (isBeta) populateCaves(world, chunkPos);
                 // populateLight(world, g, chunkPos.x, chunkPos.z);
                 Pos2D newPos(chunkPos.x, chunkPos.z - 1);
                 populateStructures(world, newPos);
@@ -155,7 +158,7 @@ namespace Chunk {
         if (chunk && chunk3 && chunk->stage >= Stage::STAGE_STRUCTURE && chunk3->stage >= Stage::STAGE_STRUCTURE) {
             ChunkPrimer* chunk4 = world.getChunk({chunkPos.x - 1, chunkPos.z - 1});
             if (chunk4 != nullptr && chunk4->stage >= Stage::STAGE_STRUCTURE) {
-                populateCaves(world, chunkPos);
+                if (isBeta) populateCaves(world, chunkPos);
                 // populateLight(world, g, chunkPos.x, chunkPos.z);
                 Pos2D newPos(chunkPos.x - 1, chunkPos.z - 1);
                 populateStructures(world, newPos);
@@ -258,14 +261,7 @@ namespace Chunk {
 
 
 
-    void populateDecorations(World& world, Pos2D chunkPos) {
-
-        ChunkPrimer* chunk = world.getChunk(chunkPos);
-        if (!chunk || chunk->isModifying.load() || chunk->stage != Stage::STAGE_DECORATE) {
-            return;
-        }
-        chunk->isModifying.store(true);
-
+    static void populateDecorationsBeta(World& world, ChunkPrimer* chunk, Pos2D chunkPos) {
         const Generator* g = world.getGenerator();
         RNG& rng = chunk->decorateRng;
         const int baseX = chunkPos.x << 4;
@@ -273,9 +269,7 @@ namespace Chunk {
 
         // ---------------------------------------------------------------------------------------
         // beta 1.6.6 ChunkProviderGenerate.populate, drawn from ONE sequential stream in this exact
-        // order.  The old code called FeaturePositions::*, which reseeds a fresh RNG per feature and
-        // therefore consumed draws in a different order than beta (and it was commented out entirely,
-        // which is why no lake ever appeared).
+        // order.
         // ---------------------------------------------------------------------------------------
 
         // water lake: this gate is the very first draw of the chunk's populate stream
@@ -314,12 +308,6 @@ namespace Chunk {
             WorldGenClay(32).generate(&world, rng, Pos3D(cx, cy, cz));
         }
 
-        // =======================================================================================
-        // beta 1.6.6 ChunkProviderGenerate.populate, from the ore pass onwards.  Draw order is
-        // load-bearing: every WorldGen below consumes the same chunk Random, so the sequence here
-        // must match the Java statement order exactly.
-        // =======================================================================================
-
         // --- ores ------------------------------------------------------------------------------
         auto ore = [&](lce::BlockState block, int count, int veins, int maxY) {
             WorldGenMinable gen(block, count);
@@ -350,9 +338,9 @@ namespace Chunk {
         const beta_biomes::def &bdef = beta_biomes::get(biomeId);
 
         std::array<double, 1> mobNoise{};
-        world.getGenerator()->getChunkNoise().mobSpawnerNoise
+        g->getChunkNoise().mobSpawnerNoise
                 .template getRegion<double, 1, 1, 1, 1.0, 1.0, 1.0>(
-                        world.getGenerator(),
+                        g,
                         mobNoise, (baseX >> 1), 0, (baseZ >> 1));
         const int var13 = static_cast<int>((mobNoise[0] / 8.0 + rng.nextDouble() * 4.0 + 4.0) / 3.0);
         int treeCount = (rng.nextInt(10) == 0) ? 1 : 0;
@@ -467,8 +455,44 @@ namespace Chunk {
             c_int z = baseZ + rng.nextInt(16) + 8;
             WorldGenLiquids(lce::blocks::FLOWING_LAVA_ID).generate(&world, rng, Pos3D(x, y, z));
         }
+    }
 
-        // snow / ice (restored from the block that was commented out)
+    void populateDecorations(World& world, Pos2D chunkPos) {
+
+        ChunkPrimer* chunk = world.getChunk(chunkPos);
+        if (!chunk || chunk->isModifying.load() || chunk->stage != Stage::STAGE_DECORATE) {
+            return;
+        }
+        chunk->isModifying.store(true);
+
+        const Generator* g = world.getGenerator();
+        if (g->isBeta()) {
+            populateDecorationsBeta(world, chunk, chunkPos);
+        } else {
+            if (const Pos3D waterPos = FeaturePositions::waterLake(
+                        g, chunk->decorateRng, chunkPos.x, chunkPos.z); !waterPos.isNull()) {
+                const WorldGenLakes waterGen(g, lce::BlocksInit::STILL_WATER.getState());
+                waterGen.generate(&world, chunk->decorateRng, waterPos);
+            }
+
+            if (const Pos3D lavaPos = FeaturePositions::lavaLake(
+                        chunk->decorateRng, chunkPos.x, chunkPos.z); !lavaPos.isNull()) {
+                const WorldGenLakes lavaGen(g, lce::BlocksInit::STILL_LAVA.getState());
+                lavaGen.generate(&world, chunk->decorateRng, lavaPos);
+            }
+
+            for (int i = 0; i < 8; i++) {
+                if (Pos3D pos = FeaturePositions::dungeon(
+                            chunk->decorateRng, chunkPos.x, chunkPos.z); !pos.isNull()) {
+                    WorldGenDungeons dungeonGen;
+                    dungeonGen.generate(&world, chunk->decorateRng, pos);
+                }
+            }
+
+            world.getBiomeAt((chunkPos.x << 4) + 16, (chunkPos.z << 4) + 16)->decorate(
+                    &world, chunk->decorateRng, {chunkPos.x << 4, chunkPos.z << 4});
+        }
+
         c_int xStart = chunkPos.x * 16 + 8;
         c_int zStart = chunkPos.z * 16 + 8;
         for (int xPos = 0; xPos < 16; ++xPos) {
@@ -489,37 +513,6 @@ namespace Chunk {
                     world.setBlockId(snowPos, lce::blocks::SNOW_ID);
                     if (world.getBlockId(snowPos.down()) == lce::blocks::FARMLAND_ID) {
                         world.setBlock(snowPos.down(), lce::BlocksInit::DIRT.getState());
-                    }
-                }
-            }
-        }
-        // ---------------------------------------------------------------------------------------
-        // Optional: reproduce the trailer's hand-dug minecart pit.  The animators placed the cart in
-        // a 1x1 shaft cut into the hillside, so the trailer's eye height (y=69.6) is usually INSIDE
-        // the terrain at that x/z.  Carving it here (rather than editing chunk data afterwards) keeps
-        // every mesh consistent, because this runs before the chunk is meshed.
-        //   BATCH_PIT_X / _Z : block column to dig,  BATCH_PIT_EYE : eye y,  BATCH_PIT_FEET : feet y
-        // ---------------------------------------------------------------------------------------
-        if (const char *px = getenv("BATCH_PIT_X")) {
-            // The trailer's minecart sits in a cut the animators dug into the hillside, so the eye
-            // height (y=69.6) is normally inside solid rock at that x/z.  Carve a small open chamber
-            // so the camera is not embedded in a block: a 5x5 footprint from one block below the feet
-            // to one above the eye.  Only the part belonging to THIS chunk is touched, so the cut is
-            // still completed when the neighbouring chunks populate.
-            const int pxv = std::atoi(px);
-            const int pzv = std::atoi(getenv("BATCH_PIT_Z") ? getenv("BATCH_PIT_Z") : "0");
-            const int eyeY = std::atoi(getenv("BATCH_PIT_EYE") ? getenv("BATCH_PIT_EYE") : "69");
-            const int feetY = std::atoi(getenv("BATCH_PIT_FEET") ? getenv("BATCH_PIT_FEET") : "68");
-            constexpr int R = 2;
-
-            const int x0 = std::max(pxv - R, chunkPos.x * 16);
-            const int x1 = std::min(pxv + R, chunkPos.x * 16 + 15);
-            const int z0 = std::max(pzv - R, chunkPos.z * 16);
-            const int z1 = std::min(pzv + R, chunkPos.z * 16 + 15);
-            for (int y = feetY - 1; y <= eyeY + 1; ++y) {
-                for (int x = x0; x <= x1; ++x) {
-                    for (int z = z0; z <= z1; ++z) {
-                        chunk->setBlockId(x & 15, y, z & 15, lce::blocks::AIR_ID);
                     }
                 }
             }

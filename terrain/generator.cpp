@@ -127,22 +127,31 @@ void Generator::reloadCache() {
 
 void Generator::setupNoiseStack() const {
     m_chunk_noise.rng.setSeed(static_cast<u64>(this->getWorldSeed()));
-    // beta order: f912_k, f911_l, f910_m, f909_n, f908_o, f922_a, f921_b, mobSpawnerNoise.
-    m_chunk_noise.maxLimitPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
-    m_chunk_noise.minLimitPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
-    m_chunk_noise.mainPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
-    m_chunk_noise.sandNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
-    m_chunk_noise.stoneNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
-    m_chunk_noise.scaleNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
-    m_chunk_noise.depthNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
-    m_chunk_noise.mobSpawnerNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+    if (this->isBeta()) {
+        // beta 1.6.6 order: f912_k, f911_l, f910_m, f909_n, f908_o, f922_a, f921_b, mobSpawnerNoise.
+        m_chunk_noise.maxLimitPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.minLimitPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.mainPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.sandNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.stoneNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.scaleNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.depthNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.mobSpawnerNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
 
-    m_chunk_noise.rng.setSeed(static_cast<u64>(this->getWorldSeed() * 9871LL));
-    m_chunk_noise.tempNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
-    m_chunk_noise.rng.setSeed(static_cast<u64>(this->getWorldSeed() * 39811LL));
-    m_chunk_noise.humidNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
-    m_chunk_noise.rng.setSeed(static_cast<u64>(this->getWorldSeed() * 543321LL));
-    m_chunk_noise.detailNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
+        m_chunk_noise.rng.setSeed(static_cast<u64>(this->getWorldSeed() * 9871LL));
+        m_chunk_noise.tempNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
+        m_chunk_noise.rng.setSeed(static_cast<u64>(this->getWorldSeed() * 39811LL));
+        m_chunk_noise.humidNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
+        m_chunk_noise.rng.setSeed(static_cast<u64>(this->getWorldSeed() * 543321LL));
+        m_chunk_noise.detailNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
+    } else {
+        m_chunk_noise.minLimitPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.maxLimitPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.mainPerlinNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.surfaceNoise.setNoiseGeneratorPerlin(m_chunk_noise.rng);
+        m_chunk_noise.scaleNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+        m_chunk_noise.depthNoise.setNoiseGeneratorOctaves(m_chunk_noise.rng);
+    }
     m_chunk_noise.initialized = true;
 }
 
@@ -159,6 +168,7 @@ MU void Generator::changeLCEVersion(const LCEVERSION versionIn) {
     if (this->getLCEVersion() == versionIn) return;
 
     this->m_config.setLCEVersion(versionIn);
+    m_chunk_noise.initialized = false; // noise stack differs between PISTONS (beta) and modern
     setupLayerStack(&this->m_layerStack, versionIn, this->getBiomeScale());
     //reapply the layers' seed
     setLayerSeed(this->m_layerStack.entry_1, static_cast<u64>(this->getWorldSeed()));
@@ -206,6 +216,9 @@ MU void Generator::changeWorldSize(const lce::WORLDSIZE size) {
  * @return size to malloc()
  */
 size_t Generator::getMinCacheSize(c_u32 scale, c_int sx, c_int sz) const {
+    if (this->isBeta()) {
+        return static_cast<size_t>(sx) * static_cast<size_t>(sz);
+    }
     // recursively check the layer stack for the max buffer
     const Layer *layerForScale = getLayerForScale(scale);
     if (!layerForScale) {
@@ -244,9 +257,9 @@ biome_t Generator::getBetaBiomeIdAt(c_int x, c_int z) const {
 
     // Scales are beta's, divided by 1.5 inside NoiseGeneratorOctaves2.func_4111_a.  The last
     // template argument (Lacunarity) is beta's "persistence" parameter: 0.25 / 1/3 / 0.5882.
-    n.tempNoise .template getRegion<1, 1, 0.025 / 1.5, 0.025 / 1.5, 0.5, 0.25>(this->getConsole(), t, x, z);
-    n.humidNoise.template getRegion<1, 1, 0.05  / 1.5, 0.05  / 1.5, 0.5, 1.0 / 3.0>(this->getConsole(), h, x, z);
-    n.detailNoise.template getRegion<1, 1, 0.25 / 1.5, 0.25 / 1.5, 0.5, 0.5882352941176471>(this->getConsole(), d, x, z);
+    n.tempNoise .template getRegionBeta<1, 1, 0.025 / 1.5, 0.025 / 1.5, 0.5, 0.25>(t, x, z);
+    n.humidNoise.template getRegionBeta<1, 1, 0.05  / 1.5, 0.05  / 1.5, 0.5, 1.0 / 3.0>(h, x, z);
+    n.detailNoise.template getRegionBeta<1, 1, 0.25 / 1.5, 0.25 / 1.5, 0.5, 0.5882352941176471>(d, x, z);
 
     // WorldChunkManager.loadBlockGeneratorData post-processing.
     const double detail = d[0] * 1.1 + 0.5;
@@ -264,13 +277,13 @@ biome_t Generator::getBetaBiomeIdAt(c_int x, c_int z) const {
 
 i32 Generator::genBiomes(biome_t *cache, const Range &range) const {
     // beta 1.6.6 has no GenLayer stack - every biome comes from the temperature/humidity ladder.
-    if constexpr (SEEDRA_BETA_BIOMES) {
-        const int bx = range.x * static_cast<int>(range.scale ? range.scale : 1);
-        const int bz = range.z * static_cast<int>(range.scale ? range.scale : 1);
+    if (this->isBeta()) {
+        const int step = static_cast<int>(range.scale ? range.scale : 1);
+        const int bx = range.x * step;
+        const int bz = range.z * step;
         for (int z = 0; z < range.sz; ++z) {
             for (int x = 0; x < range.sx; ++x) {
-                cache[z * range.sx + x] = getBetaBiomeIdAt(bx + x * static_cast<int>(range.scale ? range.scale : 1),
-                                                           bz + z * static_cast<int>(range.scale ? range.scale : 1));
+                cache[z * range.sx + x] = getBetaBiomeIdAt(bx + x * step, bz + z * step);
             }
         }
         return 0;
@@ -480,8 +493,6 @@ Pos2D Generator::locateBiome(const int x, const int z, const int radius,
     c_int width = (radius >> 1) + 1;
     c_int height = (radius >> 1) + 1;
 
-    if (getenv("BATCH_TRACE")) fprintf(stderr, "[trace]     locateBiome box [%d..%d]x[%d..%d] cached=%d\n",
-                                      x1, x2, z1, z2, (int) this->m_biomeCaches[1].isGenerated());
     if (this->m_biomeCaches[1].isGenerated()) {
         for (int zPos = z1; zPos <= z2; ++zPos) {
             for (int xPos = x1; xPos <= x2; ++xPos) {
@@ -495,7 +506,6 @@ Pos2D Generator::locateBiome(const int x, const int z, const int radius,
             }
         }
     } else {
-        if (getenv("BATCH_TRACE")) fprintf(stderr, "[trace]     getBiomeRange(%d,%d,%d,%d)\n", x1, z1, width, height);
         ids = getBiomeRange(4, x1, z1, width, height);
 
         for (int i = 0; i < width * height; i++) {
@@ -508,7 +518,6 @@ Pos2D Generator::locateBiome(const int x, const int z, const int radius,
         }
     }
 
-    if (getenv("BATCH_TRACE")) fprintf(stderr, "[trace]     locateBiome found=%d out=(%d,%d)\n", found, out.x, out.z);
     if (ids) free(ids);
     if (passes != nullptr) *passes = found;
 

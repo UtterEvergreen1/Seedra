@@ -355,9 +355,6 @@ void NoiseGeneratorImproved::populateNoiseArray(const Generator *g, std::vector<
 }
 */
 
-bool isAccurate(double value, double target, double epsilon = 1e-3) {
-    return std::abs(value - target) < epsilon;
-}
 /**
  * @brief Populates a noise array with generated noise values.
  *
@@ -723,22 +720,30 @@ template class NoiseGeneratorPerlin<1>;
 template class NoiseGeneratorPerlin<2>;
 template class NoiseGeneratorPerlin<4>;
 
-// beta WorldChunkManager climate fields, sampled one block at a time (scale already / 1.5).
-template void NoiseGeneratorPerlin<4>::getRegion<1, 1, 0.025 / 1.5, 0.025 / 1.5, 0.5, 0.25>(lce::CONSOLE, std::array<double, 1> &, double, double) const;
-template void NoiseGeneratorPerlin<4>::getRegion<1, 1, 0.05 / 1.5, 0.05 / 1.5, 0.5, 1.0 / 3.0>(lce::CONSOLE, std::array<double, 1> &, double, double) const;
-template void NoiseGeneratorPerlin<2>::getRegion<1, 1, 0.25 / 1.5, 0.25 / 1.5, 0.5, 0.5882352941176471>(lce::CONSOLE, std::array<double, 1> &, double, double) const;
-
+template void NoiseGeneratorSimplex::add<1, 1>(std::array<double, 1>&, double, double, double, double, double) const;
 template void NoiseGeneratorSimplex::add<16, 16>(std::array<double, 256>&, double, double, double, double, double) const;
 
+// beta WorldChunkManager climate fields (scale already / 1.5).
+template void NoiseGeneratorPerlin<4>::getRegionBeta<1, 1, 0.025 / 1.5, 0.025 / 1.5, 0.5, 0.25>(std::array<double, 1> &, double, double) const;
+template void NoiseGeneratorPerlin<4>::getRegionBeta<1, 1, 0.05 / 1.5, 0.05 / 1.5, 0.5, 1.0 / 3.0>(std::array<double, 1> &, double, double) const;
+template void NoiseGeneratorPerlin<2>::getRegionBeta<1, 1, 0.25 / 1.5, 0.25 / 1.5, 0.5, 0.5882352941176471>(std::array<double, 1> &, double, double) const;
+template void NoiseGeneratorPerlin<4>::getRegionBeta<16, 16, 0.025 / 1.5, 0.025 / 1.5, 0.5, 0.25>(std::array<double, 256> &, double, double) const;
+template void NoiseGeneratorPerlin<4>::getRegionBeta<16, 16, 0.05 / 1.5, 0.05 / 1.5, 0.5, 1.0 / 3.0>(std::array<double, 256> &, double, double) const;
+template void NoiseGeneratorPerlin<2>::getRegionBeta<16, 16, 0.25 / 1.5, 0.25 / 1.5, 0.5, 0.5882352941176471>(std::array<double, 256> &, double, double) const;
+
 template void NoiseGeneratorImproved::add<5, 1, 5>(const Generator *, std::array<double, 25> &, double, double, double, double, double, double, double) const;
+template void NoiseGeneratorImproved::add<5, 33, 5>(const Generator *, std::array<double, 825> &, double, double, double, double, double, double, double) const;
 template void NoiseGeneratorImproved::add<5, 17, 5>(const Generator *, std::array<double, 425> &, double, double, double, double, double, double, double) const;
 
 template class NoiseGeneratorOctaves<4>;
 template class NoiseGeneratorOctaves<8>;
+template class NoiseGeneratorOctaves<10>;
 template class NoiseGeneratorOctaves<16>;
 
 template void NoiseGeneratorOctaves<10>::getRegion<double, 5,  1, 5, 1.121,   1.0,      1.121 >(const Generator *, std::array<double, 25> &, int, int, int) const;
 template void NoiseGeneratorOctaves<16>::getRegion<double, 5,  1, 5, 200.0,   1.0,      200.0  >(const Generator *, std::array<double, 25> &, int, int, int) const;
+template void NoiseGeneratorOctaves<8>::getRegion<double, 5, 33, 5, 8.55515, 4.277575, 8.55515>(const Generator *, std::array<double, 825> &, int, int, int) const;
+template void NoiseGeneratorOctaves<16>::getRegion<double, 5, 33, 5, 684.412, 684.412,  684.412>(const Generator *, std::array<double, 825> &, int, int, int) const;
 template void NoiseGeneratorOctaves<8>::getRegion<double, 5, 17, 5, 8.55515, 4.277575, 8.55515>(const Generator *, std::array<double, 425> &, int, int, int) const;
 template void NoiseGeneratorOctaves<16>::getRegion<double, 5, 17, 5, 684.412, 684.412,  684.412>(const Generator *, std::array<double, 425> &, int, int, int) const;
 

@@ -97,9 +97,9 @@ TEST_SUITE("Village_placement") {
         Placement::Village<false>::setWorldSize(lce::WORLDSIZE::CLASSIC);
         const Generator g = makeGen(12345LL);
 
-        constexpr int HALF = 512;
+        const int half     = g.getWorldCoordinateBounds() / 2;
         const auto all     = Placement::Village<false>::getAllPositions(&g);
-        const auto bounded = Placement::Village<false>::getAllPositionsBounded(&g, -HALF, -HALF, HALF, HALF);
+        const auto bounded = Placement::Village<false>::getAllPositionsBounded(&g, -half, -half, half, half);
 
         // Every bounded position must exist in the full list
         for (const Pos2D &bp : bounded) {

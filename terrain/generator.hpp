@@ -1,11 +1,5 @@
 #pragma once
 
-// 1 = reproduce beta 1.6.6's biome selection (temperature/humidity ladder) instead of the 1.7
-// GenLayer stack.  This branch exists to match the trailer's generator, so it is on by default.
-#ifndef SEEDRA_BETA_BIOMES
-#define SEEDRA_BETA_BIOMES 1
-#endif
-
 #include "WorldConfig.hpp"
 #include "biomes/biome_t.hpp"
 #include "terrain/biomes/layers.hpp"
@@ -272,6 +266,11 @@ public:
      * @return The LCE version.
      */
     ND LCEVERSION getLCEVersion() const { return this->m_config.getLCEVersion(); }
+
+    /**
+     * @brief Returns true if this generator targets Beta 1.6.6 terrain (LCEVERSION::PISTONS).
+     */
+    ND bool isBeta() const { return this->getLCEVersion() == LCEVERSION::PISTONS; }
 
     /**
      * @brief Changes the LCE version.
