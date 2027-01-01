@@ -16,7 +16,7 @@ class World;
 class Generator;
 
 namespace gen {
-    static constexpr u32 STRONGHOLD_ARRAY_SIZE = 512;
+    static constexpr u32 STRONGHOLD_ARRAY_SIZE = 2048; // a failed attempt without a portal room can pass 512 pieces
 
     /**
      * @class Stronghold
@@ -145,6 +145,22 @@ namespace gen {
          * @param chunkZ The Z coordinate of the chunk.
          */
         void generate(i64 worldSeed, int chunkX, int chunkZ);
+
+        /**
+         * @brief Generates the Stronghold structure with a deliberate RNG stream shift.
+         *
+         * Applies @p extraDraws additional draws to the large-feature RNG after the
+         * initial seed/advance step and before the first layout decision. This models a
+         * "stream desync" (an extra nextInt() consumed upstream) and is a diagnostic for
+         * investigating corrupted stronghold layouts: extraDraws == 0 is identical to
+         * generate().
+         *
+         * @param worldSeed The seed of the world.
+         * @param chunkX The X coordinate of the chunk.
+         * @param chunkZ The Z coordinate of the chunk.
+         * @param extraDraws Number of extra RNG draws to consume before generating.
+         */
+        void generateShifted(i64 worldSeed, int chunkX, int chunkZ, u64 extraDraws, int forcedFacing = -1);
 
         /**
          * @brief Generates the Stronghold structure.

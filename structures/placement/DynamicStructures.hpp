@@ -9,6 +9,19 @@
 
 namespace Placement {
     /**
+     * @brief Number of RNG draws consumed *between* seeding and the placement walk.
+     *
+     * The game seeds a single Level-owned Random (Level::getRandomFor) and then walks it, with no
+     * lock in between.  Concurrent structure queries can therefore steal draws from that shared
+     * object, which flips the x/z draw pairing and produces the rare "ghost" structures observed in
+     * saved worlds (an extra structure in a chunk the seed cannot otherwise produce).
+     *
+     * Default 0 = the clean, deterministic model.  Setting an odd value reproduces the ghost
+     * behaviour; used only by the ghost-reproduction tooling.
+     */
+    inline int EXTRA_DRAWS_BEFORE_WALK = 0;
+
+    /**
      * @brief Default valid biomes for secondary structures.
      *
      * This constant defines a bitmask of biomes that are considered valid for secondary structures.
@@ -178,14 +191,17 @@ namespace Placement {
         static constexpr int  SECOND_RADIUS          = 29;
         static constexpr bool HAS_SECOND_BIOME_CHECK = true;
 
+        // From the game: radius 8 checks the 5 DEEP ocean biomes, radius 29 checks all 12
+        // ocean/river biomes.  (These two were previously swapped, which mis-placed monuments.)
         static constexpr u64  MAIN_VALID_BIOMES =
+                makeBiomeBitmask<biome_t::deep_ocean, biome_t::deep_warm_ocean, biome_t::deep_lukewarm_ocean,
+                                 biome_t::deep_cold_ocean, biome_t::deep_frozen_ocean>();
+        static constexpr u64  SECONDARY_VALID_BIOMES =
                 makeBiomeBitmask<biome_t::ocean, biome_t::river, biome_t::frozen_river, biome_t::deep_ocean,
                                  biome_t::warm_ocean, biome_t::deep_warm_ocean, biome_t::lukewarm_ocean,
                                  biome_t::deep_lukewarm_ocean, biome_t::cold_ocean, biome_t::deep_cold_ocean,
                                  biome_t::frozen_ocean, biome_t::deep_frozen_ocean>();
-        static constexpr u64  SECONDARY_VALID_BIOMES =
-                makeBiomeBitmask<biome_t::deep_ocean, biome_t::deep_warm_ocean, biome_t::deep_lukewarm_ocean,
-                                 biome_t::deep_cold_ocean, biome_t::deep_frozen_ocean>();
+        static constexpr u64  SECONDARY_VALID_BIOMES_MUTATED = 0;
 
         /**
          * @brief Sets the world size for the Monument.

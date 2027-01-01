@@ -1,4 +1,5 @@
 #include "biome.hpp"
+#include "beta_biomes.hpp"
 #include "terrain/ChunkPrimer.hpp"
 #include "terrain/World.hpp"
 
@@ -113,6 +114,14 @@ BiomeDecorator *Biome::createBiomeDecorator() const {
 
 void Biome::registerBiomes() {
     registerBiome(255, new BiomeNone());
+
+    // beta 1.6.6's ten biomes.  Only top/filler/snow matter now that the surface pass is implemented
+    // inline in ChunkGeneratorOverWorld::replaceBiomeBlocks (beta has no per-biome terrain virtual).
+    for (const beta_biomes::def &d: beta_biomes::DEFS) {
+        const lce::BlockState top = d.sand ? lce::BlocksInit::SAND.getState() : lce::BlocksInit::GRASS.getState();
+        const lce::BlockState filler = d.sand ? lce::BlocksInit::SAND.getState() : lce::BlocksInit::DIRT.getState();
+        registerBiome(d.id, new Biome(d.name, 0.1F, 0.2F, d.snow, d.snow ? 0.0F : 0.8F, 0.5F, top, filler));
+    }
     registerBiome(0, new BiomeOcean("Ocean", -1.0F, 0.1F, false, 0.5F, 0xA5D48717));
     registerBiome(1, new BiomePlains(false, "Plains", 0.125F, 0.05F, false, 0.8F));
     registerBiome(2, new BiomeDesert("Desert", 0.125F, 0.05F, false, 2.0F, 0xA598A532));
